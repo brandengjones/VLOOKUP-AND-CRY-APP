@@ -59,3 +59,10 @@
 
 **Summary of response:** Confirmed the game implementation was already on GitHub and pushed this prompt-log update.
 **Files changed:** prompt-logs/brandengjones.md
+
+## 2026-12-01 14:53 (local time)
+**Prompt:**
+> where is it saving all of the prompts and changes i have been making?
+
+**Summary of response:** Explained that prompt entries are stored in the repository's prompt log, while project files and commits are saved locally and pushed to GitHub.
+**Files changed:** prompt-logs/brandengjones.md
