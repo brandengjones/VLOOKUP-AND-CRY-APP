@@ -22,7 +22,7 @@ Players who want a casual, single-player arcade target-range game.
 
 ## Outputs
 
-- A real-time 3D first-person range view, colorful arcade environment, stylized fictional loadout, crosshair, impact marks, hit/miss feedback, shot count, and target durability.
+- A real-time 3D first-person range view, colorful arcade environment, stylized fictional loadout, crosshair, impact marks, hit/miss feedback, a brief upward camera recoil that settles after each shot, shot count, and target durability.
 - Every displayed durability and damage value is labeled in game points (GP); shot counts are labeled in shots.
 
 ## Screens
@@ -52,6 +52,7 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 - Confirm each fictional device displays its game-point damage value and can damage a target only when the crosshair hits it.
 - Confirm miss feedback, shot count, reset, target cycling, device cycling, pointer-lock or drag-to-aim controls, and fallback instructions work.
 - Confirm the target becomes disabled at zero GP and can be restored by reset or target selection.
+- Confirm each shot produces a brief upward camera kick that smoothly settles back to the aimed view.
 - Confirm the game-only disclaimer is visible and all displayed numeric game values include their units.
 
 ## Team workflow

@@ -11,3 +11,10 @@
 
 **Summary of response:** Confirmed the GitHub username needed for the required prompt log.
 **Files changed:** prompt-logs/bakerhod.md
+
+## 2026-12-01 15:08 (local time)
+**Prompt:**
+> add in recoil after each shot
+
+**Summary of response:** Added an upward camera recoil after each registered shot that smoothly settles back to the aimed view, and documented the behavior.
+**Files changed:** src/game.js, spec.md, README.md, prompt-logs/bakerhod.md

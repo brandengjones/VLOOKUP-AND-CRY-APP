@@ -64,6 +64,8 @@ let durability = targets[targetIndex].durability;
 let shots = 0;
 let yaw = 0;
 let pitch = 0;
+let recoilPitch = 0;
+let lastFrameTime = performance.now();
 let lastShotAt = 0;
 let impactTimers = [];
 let dragPointerId = null;
@@ -355,6 +357,7 @@ function fire() {
   if (now - lastShotAt < 170) return;
   lastShotAt = now;
   shots += 1;
+  recoilPitch = Math.min(recoilPitch + 0.045, 0.15);
 
   camera.updateMatrixWorld();
   const origin = camera.getWorldPosition(new THREE.Vector3());
@@ -389,7 +392,11 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
-function render() {
+function render(now = performance.now()) {
+  const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.05);
+  lastFrameTime = now;
+  recoilPitch *= Math.exp(-9 * deltaTime);
+  camera.rotation.set(pitch + recoilPitch, yaw, 0);
   renderer.render(scene, camera);
   window.requestAnimationFrame(render);
 }
@@ -488,7 +495,6 @@ document.addEventListener("pointerlockerror", () => {
 function applyAim(deltaX, deltaY) {
   yaw -= deltaX * 0.002;
   pitch = THREE.MathUtils.clamp(pitch - deltaY * 0.002, -0.42, 0.42);
-  camera.rotation.set(pitch, yaw, 0);
 }
 
 document.addEventListener("mousemove", (event) => {
