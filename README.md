@@ -1,2 +1,22 @@
-# VLOOKUP-AND-CRY-APP
-Sick app 
+# Impact Range
+
+A fictional first-person target-range game. Weapon-like devices, game-point durability, and impact responses are invented for gameplay and are not estimates of real-world weapon or material performance.
+
+## Run locally
+
+Serve this folder over HTTP, then open the local address in a browser:
+
+```powershell
+python -m http.server 8000
+```
+
+Open `http://localhost:8000`. The page loads Three.js from a pinned CDN, so an internet connection is required.
+
+## Controls
+
+- Select target and fictional device in the side panel.
+- Choose **Enter range** to capture the mouse, or drag within the scene to aim if mouse capture is unavailable.
+- Click or press **Space** to fire; use **Escape** to release the mouse.
+- Press **R** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
+
+All target durability and device damage values are fictional game points (GP).

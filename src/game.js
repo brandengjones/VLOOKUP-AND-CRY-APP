@@ -1,0 +1,460 @@
+import * as THREE from "three";
+
+const targets = [
+  { id: "plywood", name: "Plywood panel", durability: 90, pattern: "plywood", color: "#b8783f", shape: "panel" },
+  { id: "brick", name: "Brick panel", durability: 120, pattern: "brick", color: "#a7513b", shape: "panel" },
+  { id: "concrete", name: "Concrete panel", durability: 135, pattern: "concrete", color: "#7d8582", shape: "panel" },
+  { id: "two-by-four", name: "2x4 in. bundle", durability: 82, pattern: "wood", color: "#bd8d54", shape: "two-by-four" },
+  { id: "two-by-six", name: "2x6 in. bundle", durability: 105, pattern: "wood", color: "#a87845", shape: "two-by-six" },
+  { id: "steel", name: "Steel panel", durability: 150, pattern: "steel", color: "#667e87", shape: "panel" },
+];
+
+const devices = [
+  { id: "spark", name: "Spark caster", damage: 14, color: 0xb5f36d },
+  { id: "arc", name: "Arc driver", damage: 22, color: 0x72d7df },
+  { id: "nova", name: "Nova launcher", damage: 36, color: 0xf3a06a },
+];
+
+const canvas = document.querySelector("#range-canvas");
+const targetSelect = document.querySelector("#target-select");
+const deviceSelect = document.querySelector("#device-select");
+const damageOutput = document.querySelector("#device-damage");
+const targetTitle = document.querySelector("#scene-target-name");
+const targetReadout = document.querySelector("#readout-target");
+const durabilityOutput = document.querySelector("#durability-value");
+const durabilityMeter = document.querySelector("#durability-meter");
+const meter = document.querySelector(".meter");
+const shotOutput = document.querySelector("#shot-count");
+const impactOutput = document.querySelector("#impact-result");
+const statusMessage = document.querySelector("#status-message");
+const rangeState = document.querySelector("#range-state-text");
+const disabledBanner = document.querySelector("#disabled-banner");
+const enterRangeButton = document.querySelector("#enter-range");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#10191f");
+scene.fog = new THREE.Fog("#10191f", 18, 38);
+
+const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 80);
+camera.position.set(0, 1.65, 6);
+camera.rotation.order = "YXZ";
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const raycaster = new THREE.Raycaster();
+const targetRoot = new THREE.Group();
+targetRoot.position.set(0, 1.65, -9);
+scene.add(targetRoot);
+
+let targetMeshes = [];
+let targetIndex = 0;
+let deviceIndex = 0;
+let durability = targets[targetIndex].durability;
+let shots = 0;
+let yaw = 0;
+let pitch = 0;
+let lastShotAt = 0;
+let impactTimers = [];
+let dragPointerId = null;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let draggedThisPointer = false;
+
+function addBox(parent, size, position, material, options = {}) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  mesh.position.set(...position);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  if (options.target) {
+    mesh.userData.isTarget = true;
+    targetMeshes.push(mesh);
+  }
+  parent.add(mesh);
+  return mesh;
+}
+
+function createSurfaceTexture(pattern, baseColor) {
+  const surface = document.createElement("canvas");
+  surface.width = 512;
+  surface.height = 512;
+  const context = surface.getContext("2d");
+  context.fillStyle = baseColor;
+  context.fillRect(0, 0, surface.width, surface.height);
+
+  if (pattern === "brick") {
+    context.fillStyle = "#b9a493";
+    for (let row = 0; row < 8; row += 1) {
+      const offset = row % 2 === 0 ? 0 : 64;
+      context.fillRect(0, row * 64, 512, 7);
+      for (let column = -1; column < 8; column += 1) {
+        context.fillRect(column * 128 + offset, row * 64, 7, 64);
+      }
+    }
+  } else if (pattern === "steel") {
+    context.strokeStyle = "rgb(226 244 243 / 17%)";
+    context.lineWidth = 3;
+    for (let offset = -512; offset < 1024; offset += 44) {
+      context.beginPath();
+      context.moveTo(offset, 0);
+      context.lineTo(offset - 512, 512);
+      context.stroke();
+    }
+  } else if (pattern === "concrete") {
+    let seed = 41;
+    for (let index = 0; index < 620; index += 1) {
+      seed = (seed * 16807) % 2147483647;
+      const x = seed % 512;
+      seed = (seed * 16807) % 2147483647;
+      const y = seed % 512;
+      const shade = seed % 2 === 0 ? "rgb(231 235 224 / 12%)" : "rgb(23 34 36 / 13%)";
+      context.fillStyle = shade;
+      context.fillRect(x, y, 2 + (seed % 4), 2 + (seed % 4));
+    }
+  } else {
+    context.strokeStyle = pattern === "plywood" ? "rgb(83 48 25 / 25%)" : "rgb(76 49 24 / 28%)";
+    context.lineWidth = pattern === "plywood" ? 5 : 3;
+    for (let y = 18; y < 512; y += pattern === "plywood" ? 29 : 38) {
+      context.beginPath();
+      context.moveTo(0, y);
+      context.bezierCurveTo(145, y - 10, 350, y + 9, 512, y - 2);
+      context.stroke();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(surface);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function disposeTarget() {
+  while (targetRoot.children.length > 0) {
+    const object = targetRoot.children[0];
+    targetRoot.remove(object);
+    object.traverse((child) => {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) {
+        child.material.forEach((material) => {
+          material.map?.dispose();
+          material.dispose();
+        });
+      } else if (child.material) {
+        child.material.map?.dispose();
+        child.material.dispose();
+      }
+    });
+  }
+}
+
+function buildTarget() {
+  disposeTarget();
+  targetMeshes = [];
+  targetRoot.visible = true;
+  targetRoot.scale.setScalar(1);
+
+  const target = targets[targetIndex];
+  const texture = createSurfaceTexture(target.pattern, target.color);
+  const material = new THREE.MeshStandardMaterial({
+    map: texture,
+    roughness: target.id === "steel" ? 0.34 : 0.78,
+    metalness: target.id === "steel" ? 0.48 : 0.02,
+  });
+
+  if (target.shape === "panel") {
+    addBox(targetRoot, [3.2, 2.35, 0.32], [0, 0, 0], material, { target: true });
+  } else if (target.shape === "two-by-four") {
+    for (const y of [-0.63, -0.21, 0.21, 0.63]) {
+      addBox(targetRoot, [3.05, 0.46, 0.42], [0, y, 0], material, { target: true });
+    }
+  } else {
+    for (const y of [-0.52, 0, 0.52]) {
+      addBox(targetRoot, [3.05, 0.58, 0.48], [0, y, 0], material, { target: true });
+    }
+  }
+  updateReadout();
+}
+
+function createRange() {
+  const hemisphere = new THREE.HemisphereLight("#d9e7d8", "#273438", 2.1);
+  scene.add(hemisphere);
+
+  const keyLight = new THREE.DirectionalLight("#f4e7c7", 2.5);
+  keyLight.position.set(-4, 8, 3);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  scene.add(keyLight);
+
+  const fillLight = new THREE.PointLight("#88c9d2", 28, 18);
+  fillLight.position.set(4, 4, -5);
+  scene.add(fillLight);
+
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 42),
+    new THREE.MeshStandardMaterial({ color: "#202c2e", roughness: 0.88, metalness: 0.04 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, -0.04, -8);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const grid = new THREE.GridHelper(34, 34, "#52645b", "#344440");
+  grid.position.set(0, 0.01, -8);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.34;
+  scene.add(grid);
+
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: "#263437", roughness: 0.9 });
+  addBox(scene, [0.35, 5, 28], [-7.3, 2.45, -8], wallMaterial);
+  addBox(scene, [0.35, 5, 28], [7.3, 2.45, -8], wallMaterial);
+
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#3d514b", roughness: 0.72 });
+  addBox(scene, [0.16, 3.2, 0.18], [-1.86, 1.58, -8.72], frameMaterial);
+  addBox(scene, [0.16, 3.2, 0.18], [1.86, 1.58, -8.72], frameMaterial);
+  addBox(scene, [3.88, 0.16, 0.18], [0, 3.1, -8.72], frameMaterial);
+  addBox(scene, [4.6, 0.22, 1.2], [0, 0.1, -8.3], frameMaterial);
+
+  const backWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 8),
+    new THREE.MeshStandardMaterial({ color: "#172326", roughness: 1, side: THREE.DoubleSide }),
+  );
+  backWall.position.set(0, 4, -23);
+  scene.add(backWall);
+}
+
+function updateReadout() {
+  const target = targets[targetIndex];
+  const device = devices[deviceIndex];
+  targetTitle.textContent = target.name;
+  targetReadout.textContent = target.name;
+  damageOutput.textContent = `${device.damage} GP`;
+  durabilityOutput.textContent = `${durability} GP`;
+  shotOutput.textContent = `${shots} ${shots === 1 ? "shot" : "shots"}`;
+  const ratio = Math.max(0, Math.min(1, durability / target.durability));
+  durabilityMeter.style.width = `${ratio * 100}%`;
+  meter.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  meter.setAttribute("aria-valuetext", `${durability} game points remaining`);
+  disabledBanner.hidden = durability > 0;
+  impactOutput.textContent = durability > 0 ? impactOutput.textContent : "Target disabled";
+}
+
+function setTarget(index) {
+  targetIndex = (index + targets.length) % targets.length;
+  targetSelect.value = targets[targetIndex].id;
+  durability = targets[targetIndex].durability;
+  impactOutput.textContent = "Target reset";
+  statusMessage.textContent = `${targets[targetIndex].name} selected. Fictional durability restored.`;
+  buildTarget();
+}
+
+function setDevice(index) {
+  deviceIndex = (index + devices.length) % devices.length;
+  deviceSelect.value = devices[deviceIndex].id;
+  updateReadout();
+  statusMessage.textContent = `${devices[deviceIndex].name} selected. Damage is a fictional game value.`;
+}
+
+function clearImpacts() {
+  for (const impact of targetRoot.children.filter((child) => child.userData.isImpact)) {
+    targetRoot.remove(impact);
+    impact.geometry.dispose();
+    impact.material.dispose();
+  }
+}
+
+function resetTarget() {
+  durability = targets[targetIndex].durability;
+  targetRoot.visible = true;
+  clearImpacts();
+  impactOutput.textContent = "Target reset";
+  statusMessage.textContent = "Target restored to its fictional starting durability.";
+  updateReadout();
+}
+
+function addImpactMark(hit, color) {
+  const mark = new THREE.Mesh(
+    new THREE.RingGeometry(0.035, 0.095, 14),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.94 }),
+  );
+  targetRoot.updateMatrixWorld(true);
+  mark.position.copy(targetRoot.worldToLocal(hit.point.clone()));
+  mark.position.z += 0.012;
+  mark.userData.isImpact = true;
+  targetRoot.add(mark);
+}
+
+function showTracer(origin, end, color) {
+  const geometry = new THREE.BufferGeometry().setFromPoints([origin, end]);
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.86 });
+  const tracer = new THREE.Line(geometry, material);
+  scene.add(tracer);
+  const timer = window.setTimeout(() => {
+    scene.remove(tracer);
+    geometry.dispose();
+    material.dispose();
+    impactTimers = impactTimers.filter((item) => item !== timer);
+  }, 110);
+  impactTimers.push(timer);
+}
+
+function fire() {
+  const now = performance.now();
+  if (now - lastShotAt < 170) return;
+  lastShotAt = now;
+  shots += 1;
+
+  camera.updateMatrixWorld();
+  const origin = camera.getWorldPosition(new THREE.Vector3());
+  const direction = camera.getWorldDirection(new THREE.Vector3());
+  raycaster.set(origin, direction);
+  const hits = targetRoot.visible ? raycaster.intersectObjects(targetMeshes, false) : [];
+  const hit = hits[0];
+  const end = hit ? hit.point : origin.clone().add(direction.multiplyScalar(18));
+  showTracer(origin, end, devices[deviceIndex].color);
+
+  if (hit && durability > 0) {
+    durability = Math.max(0, durability - devices[deviceIndex].damage);
+    addImpactMark(hit, devices[deviceIndex].color);
+    impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${devices[deviceIndex].damage} GP`;
+    statusMessage.textContent = durability === 0
+      ? "Target disabled. Reset it or choose another target."
+      : `Hit confirmed. ${devices[deviceIndex].damage} fictional GP removed.`;
+    if (durability === 0) targetRoot.visible = false;
+  } else {
+    impactOutput.textContent = "Miss";
+    statusMessage.textContent = "Miss. Aim at the target and fire again.";
+  }
+  updateReadout();
+}
+
+function resize() {
+  const bounds = canvas.getBoundingClientRect();
+  const width = Math.max(1, bounds.width);
+  const height = Math.max(1, bounds.height);
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+}
+
+function render() {
+  renderer.render(scene, camera);
+  window.requestAnimationFrame(render);
+}
+
+function enterRange() {
+  if (document.pointerLockElement === canvas) {
+    document.exitPointerLock();
+    return;
+  }
+  if (typeof canvas.requestPointerLock !== "function") {
+    statusMessage.textContent = "Mouse capture is unavailable. Drag in the scene to aim, or use Fire and Space.";
+    return;
+  }
+  try {
+    const request = canvas.requestPointerLock();
+    if (request && typeof request.catch === "function") {
+      request.catch(() => {
+        statusMessage.textContent = "Mouse capture is unavailable. Drag in the scene to aim, or use Fire and Space.";
+      });
+    }
+  } catch {
+    statusMessage.textContent = "Mouse capture is unavailable. Drag in the scene to aim, or use Fire and Space.";
+  }
+}
+
+createRange();
+buildTarget();
+resize();
+render();
+
+window.addEventListener("resize", resize);
+targetSelect.addEventListener("change", () => {
+  const nextIndex = targets.findIndex((target) => target.id === targetSelect.value);
+  setTarget(nextIndex);
+});
+deviceSelect.addEventListener("change", () => {
+  const nextIndex = devices.findIndex((device) => device.id === deviceSelect.value);
+  setDevice(nextIndex);
+});
+document.querySelector("#fire-button").addEventListener("click", fire);
+document.querySelector("#reset-button").addEventListener("click", resetTarget);
+enterRangeButton.addEventListener("click", enterRange);
+
+canvas.addEventListener("click", () => {
+  if (document.pointerLockElement === canvas) {
+    fire();
+  } else if (!draggedThisPointer) {
+    enterRange();
+  }
+  draggedThisPointer = false;
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (document.pointerLockElement === canvas || (event.pointerType === "mouse" && event.button !== 0)) return;
+  dragPointerId = event.pointerId;
+  draggedThisPointer = false;
+  lastPointerX = event.clientX;
+  lastPointerY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (document.pointerLockElement === canvas || event.pointerId !== dragPointerId) return;
+  const deltaX = event.clientX - lastPointerX;
+  const deltaY = event.clientY - lastPointerY;
+  if (Math.abs(deltaX) + Math.abs(deltaY) > 3) draggedThisPointer = true;
+  applyAim(deltaX, deltaY);
+  lastPointerX = event.clientX;
+  lastPointerY = event.clientY;
+});
+
+function releaseDrag(event) {
+  if (event.pointerId !== dragPointerId) return;
+  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+  dragPointerId = null;
+}
+
+canvas.addEventListener("pointerup", releaseDrag);
+canvas.addEventListener("pointercancel", releaseDrag);
+
+document.addEventListener("pointerlockchange", () => {
+  const isLocked = document.pointerLockElement === canvas;
+  enterRangeButton.textContent = isLocked ? "Release mouse" : "Enter range";
+  rangeState.textContent = isLocked ? "AIMING" : "READY";
+  statusMessage.textContent = isLocked
+    ? "Mouse captured. Move to aim; click or press Space to fire."
+    : "Range ready. Select a target and device.";
+});
+
+document.addEventListener("pointerlockerror", () => {
+  statusMessage.textContent = "Mouse capture is unavailable. Drag in the scene to aim, or use Fire and Space.";
+});
+
+function applyAim(deltaX, deltaY) {
+  yaw -= deltaX * 0.002;
+  pitch = THREE.MathUtils.clamp(pitch - deltaY * 0.002, -0.42, 0.42);
+  camera.rotation.set(pitch, yaw, 0);
+}
+
+document.addEventListener("mousemove", (event) => {
+  if (document.pointerLockElement !== canvas) return;
+  applyAim(event.movementX, event.movementY);
+});
+
+document.addEventListener("keydown", (event) => {
+  const focusedTag = document.activeElement?.tagName;
+  if (focusedTag === "SELECT" || focusedTag === "INPUT" || focusedTag === "TEXTAREA") return;
+  if (event.code === "Space") {
+    event.preventDefault();
+    fire();
+  } else if (event.key.toLowerCase() === "r") {
+    resetTarget();
+  } else if (event.key.toLowerCase() === "t") {
+    setTarget(targetIndex + 1);
+  } else if (event.key.toLowerCase() === "q") {
+    setDevice(deviceIndex + 1);
+  }
+});

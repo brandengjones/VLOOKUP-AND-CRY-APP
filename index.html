@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10191f">
+    <title>Impact Range — Fictional Game</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="./src/game.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Impact Range home">
+          <span class="brand-mark" aria-hidden="true">IR</span>
+          <span>
+            <span class="brand-name">IMPACT RANGE</span>
+            <span class="brand-subtitle">A fictional target game</span>
+          </span>
+        </a>
+        <div class="simulation-badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          GAME VALUES ONLY
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="control-panel panel">
+          <div class="panel-heading">
+            <span class="eyebrow">RANGE SETUP</span>
+            <h1>Choose a target</h1>
+          </div>
+
+          <label class="field-label" for="target-select">Target appearance</label>
+          <select id="target-select">
+            <option value="plywood">Plywood panel</option>
+            <option value="brick">Brick panel</option>
+            <option value="concrete">Concrete panel</option>
+            <option value="two-by-four">2x4 in. bundle</option>
+            <option value="two-by-six">2x6 in. bundle</option>
+            <option value="steel">Steel panel</option>
+          </select>
+
+          <label class="field-label" for="device-select">Fictional device</label>
+          <select id="device-select">
+            <option value="spark">Spark caster</option>
+            <option value="arc">Arc driver</option>
+            <option value="nova">Nova launcher</option>
+          </select>
+
+          <div class="stat-card">
+            <span class="stat-label">Game damage per hit</span>
+            <strong id="device-damage">14 GP</strong>
+            <span class="stat-note">Fictional game points</span>
+          </div>
+
+          <div class="button-stack">
+            <button id="enter-range" class="button button-secondary" type="button">Enter range</button>
+            <button id="fire-button" class="button button-primary" type="button">Fire</button>
+            <button id="reset-button" class="button button-quiet" type="button">Reset target</button>
+          </div>
+
+          <p class="disclaimer">
+            This is a fictional game. Its values and effects do not represent real weapons or material testing.
+          </p>
+        </aside>
+
+        <section class="range-column" aria-label="First-person target range">
+          <div class="range-header">
+            <div>
+              <span class="eyebrow">FIRST-PERSON VIEW</span>
+              <h2 id="scene-target-name">Plywood panel</h2>
+            </div>
+            <div class="range-state">
+              <span class="state-dot" aria-hidden="true"></span>
+              <span id="range-state-text">READY</span>
+            </div>
+          </div>
+
+          <div class="scene-frame">
+            <canvas id="range-canvas" aria-label="Three-dimensional fictional target range"></canvas>
+            <div class="crosshair" aria-hidden="true">
+              <span></span>
+              <span></span>
+            </div>
+            <div id="disabled-banner" class="disabled-banner" hidden>TARGET DISABLED</div>
+            <div class="scene-hint">Capture the mouse or drag in the scene to aim. Press Escape to release.</div>
+          </div>
+
+          <div class="range-footer">
+            <span id="status-message" role="status" aria-live="polite">Range ready. Select a target and device.</span>
+            <span id="shot-count">0 shots</span>
+          </div>
+        </section>
+
+        <aside class="readout-panel panel">
+          <div class="panel-heading">
+            <span class="eyebrow">TARGET READOUT</span>
+            <h2>Impact status</h2>
+          </div>
+
+          <div class="readout-block">
+            <div class="readout-line">
+              <span class="stat-label">Selected surface</span>
+              <strong id="readout-target">Plywood panel</strong>
+            </div>
+            <div class="readout-line">
+              <span class="stat-label">Game durability</span>
+              <strong id="durability-value">90 GP</strong>
+            </div>
+            <div class="meter" role="progressbar" aria-label="Fictional target durability" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <span id="durability-meter"></span>
+            </div>
+          </div>
+
+          <div class="readout-block">
+            <span class="stat-label">Last result</span>
+            <strong id="impact-result">Waiting for a shot</strong>
+          </div>
+
+          <div class="control-guide">
+            <span class="eyebrow">CONTROLS</span>
+            <p><kbd>Mouse</kbd> Drag to aim or move while captured</p>
+            <p><kbd>Space</kbd> Fire</p>
+            <p><kbd>R</kbd> Reset target</p>
+            <p><kbd>T</kbd> Change target</p>
+            <p><kbd>Q</kbd> Change device</p>
+            <p><kbd>Esc</kbd> Release mouse</p>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>
