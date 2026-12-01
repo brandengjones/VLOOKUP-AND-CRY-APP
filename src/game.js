@@ -10,9 +10,9 @@ const targets = [
 ];
 
 const devices = [
-  { id: "spark", name: "Spark caster", damage: 14, color: 0xb5f36d },
-  { id: "arc", name: "Arc driver", damage: 22, color: 0x72d7df },
-  { id: "nova", name: "Nova launcher", damage: 36, color: 0xf3a06a },
+  { id: "spark", name: "Trail Carbine", damage: 14, color: 0xffd447 },
+  { id: "arc", name: "Echo Burst Blaster", damage: 22, color: 0x41e4d1 },
+  { id: "nova", name: "Meteor Launcher", damage: 36, color: 0xff6d8d },
 ];
 
 const canvas = document.querySelector("#range-canvas");
@@ -32,12 +32,13 @@ const disabledBanner = document.querySelector("#disabled-banner");
 const enterRangeButton = document.querySelector("#enter-range");
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#10191f");
-scene.fog = new THREE.Fog("#10191f", 18, 38);
+scene.background = new THREE.Color("#8bdcff");
+scene.fog = new THREE.Fog("#b7edff", 18, 38);
 
 const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 80);
 camera.position.set(0, 1.65, 6);
 camera.rotation.order = "YXZ";
+scene.add(camera);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -49,6 +50,12 @@ const raycaster = new THREE.Raycaster();
 const targetRoot = new THREE.Group();
 targetRoot.position.set(0, 1.65, -9);
 scene.add(targetRoot);
+
+const loadoutRoot = new THREE.Group();
+loadoutRoot.position.set(0.64, -0.58, -1.65);
+loadoutRoot.rotation.set(-0.08, -0.12, 0.06);
+loadoutRoot.scale.setScalar(0.48);
+camera.add(loadoutRoot);
 
 let targetMeshes = [];
 let targetIndex = 0;
@@ -177,40 +184,83 @@ function buildTarget() {
   updateReadout();
 }
 
+function buildLoadoutModel() {
+  for (const part of loadoutRoot.children) {
+    part.geometry.dispose();
+    part.material.dispose();
+  }
+  loadoutRoot.clear();
+
+  const device = devices[deviceIndex];
+  const shell = new THREE.MeshStandardMaterial({ color: 0x315783, roughness: 0.32 });
+  const accent = new THREE.MeshStandardMaterial({
+    color: device.color,
+    emissive: device.color,
+    emissiveIntensity: 0.24,
+    roughness: 0.28,
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x172b4e, roughness: 0.48 });
+  const addPart = (geometry, material, position, rotation = [0, 0, 0]) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(...position);
+    part.rotation.set(...rotation);
+    loadoutRoot.add(part);
+  };
+
+  addPart(new THREE.BoxGeometry(0.42, 0.22, 0.54), shell, [0, 0, 0]);
+  addPart(new THREE.BoxGeometry(0.3, 0.08, 0.24), accent, [0, 0.15, 0.02]);
+  addPart(new THREE.BoxGeometry(0.16, 0.27, 0.15), dark, [0.02, -0.2, 0.12], [0.12, 0, -0.08]);
+  addPart(
+    new THREE.CylinderGeometry(0.1, 0.13, 0.22, 10),
+    shell,
+    [0, 0.02, -0.35],
+    [Math.PI / 2, 0, 0],
+  );
+  addPart(
+    new THREE.TorusGeometry(0.105, 0.025, 8, 16),
+    accent,
+    [0, 0.02, -0.47],
+    [Math.PI / 2, 0, 0],
+  );
+
+  const coreSize = device.id === "nova" ? 0.13 : 0.075;
+  addPart(new THREE.SphereGeometry(coreSize, 12, 8), accent, [0, 0.02, -0.47]);
+}
+
 function createRange() {
-  const hemisphere = new THREE.HemisphereLight("#d9e7d8", "#273438", 2.1);
+  const hemisphere = new THREE.HemisphereLight("#effbff", "#4472a1", 2.1);
   scene.add(hemisphere);
 
-  const keyLight = new THREE.DirectionalLight("#f4e7c7", 2.5);
+  const keyLight = new THREE.DirectionalLight("#fff2c2", 2.5);
   keyLight.position.set(-4, 8, 3);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   scene.add(keyLight);
 
-  const fillLight = new THREE.PointLight("#88c9d2", 28, 18);
+  const fillLight = new THREE.PointLight("#ff8eb6", 28, 18);
   fillLight.position.set(4, 4, -5);
   scene.add(fillLight);
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 42),
-    new THREE.MeshStandardMaterial({ color: "#202c2e", roughness: 0.88, metalness: 0.04 }),
+    new THREE.MeshStandardMaterial({ color: "#78bd8a", roughness: 0.88, metalness: 0.02 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, -0.04, -8);
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const grid = new THREE.GridHelper(34, 34, "#52645b", "#344440");
+  const grid = new THREE.GridHelper(34, 34, "#c8f08b", "#8fd09c");
   grid.position.set(0, 0.01, -8);
   grid.material.transparent = true;
   grid.material.opacity = 0.34;
   scene.add(grid);
 
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: "#263437", roughness: 0.9 });
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: "#5c8fc0", roughness: 0.82 });
   addBox(scene, [0.35, 5, 28], [-7.3, 2.45, -8], wallMaterial);
   addBox(scene, [0.35, 5, 28], [7.3, 2.45, -8], wallMaterial);
 
-  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#3d514b", roughness: 0.72 });
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#ffc94d", roughness: 0.58 });
   addBox(scene, [0.16, 3.2, 0.18], [-1.86, 1.58, -8.72], frameMaterial);
   addBox(scene, [0.16, 3.2, 0.18], [1.86, 1.58, -8.72], frameMaterial);
   addBox(scene, [3.88, 0.16, 0.18], [0, 3.1, -8.72], frameMaterial);
@@ -218,7 +268,7 @@ function createRange() {
 
   const backWall = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 8),
-    new THREE.MeshStandardMaterial({ color: "#172326", roughness: 1, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: "#a7e7fa", roughness: 1, side: THREE.DoubleSide }),
   );
   backWall.position.set(0, 4, -23);
   scene.add(backWall);
@@ -253,6 +303,7 @@ function setDevice(index) {
   deviceIndex = (index + devices.length) % devices.length;
   deviceSelect.value = devices[deviceIndex].id;
   updateReadout();
+  buildLoadoutModel();
   statusMessage.textContent = `${devices[deviceIndex].name} selected. Damage is a fictional game value.`;
 }
 
@@ -366,6 +417,7 @@ function enterRange() {
 
 createRange();
 buildTarget();
+buildLoadoutModel();
 resize();
 render();
 

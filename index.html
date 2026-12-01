@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#10191f">
-    <title>Impact Range — Fictional Game</title>
+    <meta name="theme-color" content="#15335f">
+    <title>Dropzone Dash — Arcade Range</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="./styles.css">
     <script type="importmap">
@@ -19,27 +19,27 @@
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="./" aria-label="Impact Range home">
-          <span class="brand-mark" aria-hidden="true">IR</span>
+        <a class="brand" href="./" aria-label="Dropzone Dash home">
+          <span class="brand-mark" aria-hidden="true">DD</span>
           <span>
-            <span class="brand-name">IMPACT RANGE</span>
-            <span class="brand-subtitle">A fictional target game</span>
+            <span class="brand-name">DROPZONE DASH</span>
+            <span class="brand-subtitle">A bright, original arcade range</span>
           </span>
         </a>
         <div class="simulation-badge">
           <span class="badge-dot" aria-hidden="true"></span>
-          GAME VALUES ONLY
+          ARCADE VALUES ONLY
         </div>
       </header>
 
       <main class="workspace">
         <aside class="control-panel panel">
           <div class="panel-heading">
-            <span class="eyebrow">RANGE SETUP</span>
-            <h1>Choose a target</h1>
+            <span class="eyebrow">LOADOUT BAY</span>
+            <h1>Pick a practice target</h1>
           </div>
 
-          <label class="field-label" for="target-select">Target appearance</label>
+          <label class="field-label" for="target-select">Target style</label>
           <select id="target-select">
             <option value="plywood">Plywood panel</option>
             <option value="brick">Brick panel</option>
@@ -49,17 +49,17 @@
             <option value="steel">Steel panel</option>
           </select>
 
-          <label class="field-label" for="device-select">Fictional device</label>
+          <label class="field-label" for="device-select">Arcade loadout</label>
           <select id="device-select">
-            <option value="spark">Spark caster</option>
-            <option value="arc">Arc driver</option>
-            <option value="nova">Nova launcher</option>
+            <option value="spark">Trail Carbine</option>
+            <option value="arc">Echo Burst Blaster</option>
+            <option value="nova">Meteor Launcher</option>
           </select>
 
           <div class="stat-card">
-            <span class="stat-label">Game damage per hit</span>
+            <span class="stat-label">Arcade power per hit</span>
             <strong id="device-damage">14 GP</strong>
-            <span class="stat-note">Fictional game points</span>
+            <span class="stat-note">Fictional arcade points</span>
           </div>
 
           <div class="button-stack">
@@ -69,14 +69,14 @@
           </div>
 
           <p class="disclaimer">
-            This is a fictional game. Its values and effects do not represent real weapons or material testing.
+            Original arcade game, not affiliated with Fortnite. Gear and values are fictional and do not represent real firearms or material testing.
           </p>
         </aside>
 
         <section class="range-column" aria-label="First-person target range">
           <div class="range-header">
             <div>
-              <span class="eyebrow">FIRST-PERSON VIEW</span>
+              <span class="eyebrow">DROPZONE RANGE</span>
               <h2 id="scene-target-name">Plywood panel</h2>
             </div>
             <div class="range-state">
@@ -86,7 +86,7 @@
           </div>
 
           <div class="scene-frame">
-            <canvas id="range-canvas" aria-label="Three-dimensional fictional target range"></canvas>
+            <canvas id="range-canvas" aria-label="Three-dimensional first-person arcade target range"></canvas>
             <div class="crosshair" aria-hidden="true">
               <span></span>
               <span></span>
@@ -103,17 +103,17 @@
 
         <aside class="readout-panel panel">
           <div class="panel-heading">
-            <span class="eyebrow">TARGET READOUT</span>
-            <h2>Impact status</h2>
+            <span class="eyebrow">MATCH STATS</span>
+            <h2>Hit status</h2>
           </div>
 
           <div class="readout-block">
             <div class="readout-line">
-              <span class="stat-label">Selected surface</span>
+              <span class="stat-label">Target skin</span>
               <strong id="readout-target">Plywood panel</strong>
             </div>
             <div class="readout-line">
-              <span class="stat-label">Game durability</span>
+              <span class="stat-label">Arcade durability</span>
               <strong id="durability-value">90 GP</strong>
             </div>
             <div class="meter" role="progressbar" aria-label="Fictional target durability" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -122,7 +122,7 @@
           </div>
 
           <div class="readout-block">
-            <span class="stat-label">Last result</span>
+            <span class="stat-label">Last play</span>
             <strong id="impact-result">Waiting for a shot</strong>
           </div>
 
