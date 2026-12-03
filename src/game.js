@@ -62,6 +62,9 @@ const loadoutRoot = new THREE.Group();
 loadoutRoot.position.set(0.5, -0.32, -1.45);
 loadoutRoot.scale.setScalar(0.72);
 camera.add(loadoutRoot);
+const loadoutRestPosition = loadoutRoot.position.clone();
+let reloadPart = null;
+let reloadPartHome = null;
 
 let targetMeshes = [];
 let targetIndex = 0;
@@ -70,13 +73,17 @@ let durability = targets[targetIndex].durability;
 let shots = 0;
 let yaw = 0;
 let pitch = 0;
+let recoilPitch = 0;
+let lastFrameTime = performance.now();
 let lastShotAt = 0;
 let ammo = devices[0].capacity;
 let reloadUntil = 0;
+let reloadStartedAt = 0;
 let generation = 0;
 const projectiles = [];
 const effects = [];
-const clock = new THREE.Clock();
+const movementKeys = new Set();
+const movementSpeed = 4;
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -201,18 +208,20 @@ function buildLoadoutModel() {
     part.material.dispose();
   }
   loadoutRoot.clear();
+  reloadPart = null;
+  reloadPartHome = null;
 
   const device = devices[deviceIndex];
-  const shell = new THREE.MeshStandardMaterial({ color: device.id === "grenade" ? 0x8b795f : 0x343b3c, roughness: 0.65 });
-  const accent = new THREE.MeshStandardMaterial({ color: 0x78838a, roughness: 0.48, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x202426, roughness: 0.6 });
-  for (const material of [shell, accent, dark]) material.depthTest = false;
+  const shellColor = device.id === "grenade" ? 0x9b8968 : device.id === "rocket" ? 0x69796f : 0x68756b;
+  const shell = new THREE.MeshStandardMaterial({ color: shellColor, roughness: 0.65, transparent: false });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xb0bec0, roughness: 0.48, metalness: 0.25, transparent: false });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x414a49, roughness: 0.6, transparent: false });
   const addPart = (geometry, material, position, rotation = [0, 0, 0]) => {
     const part = new THREE.Mesh(geometry, material);
     part.position.set(...position);
     part.rotation.set(...rotation);
-    part.renderOrder = 10;
     loadoutRoot.add(part);
+    return part;
   };
 
   addPart(new THREE.BoxGeometry(0.28, 0.23, 0.7), shell, [0, 0, 0]);
@@ -250,6 +259,16 @@ function buildLoadoutModel() {
     addPart(new THREE.BoxGeometry(0.12, 0.14, 0.05), dark, [0, 0.16, -0.94]);
     addPart(new THREE.BoxGeometry(0.16, 0.05, 0.2), accent, [0, -0.32, -0.07]);
   }
+  const reloadGeometry = device.id === "rocket" || device.id === "grenade"
+    ? new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10)
+    : new THREE.BoxGeometry(0.17, 0.3, 0.18);
+  reloadPart = addPart(
+    reloadGeometry,
+    accent,
+    [0, -0.31, 0.18],
+    device.id === "rocket" || device.id === "grenade" ? [Math.PI / 2, 0, 0] : [0.12, 0, 0],
+  );
+  reloadPartHome = reloadPart.position.clone();
   addPart(new THREE.BoxGeometry(0.08, 0.03, 0.2), accent, [0, 0.13, 0.12]);
 }
 
@@ -338,7 +357,7 @@ function updateReadout() {
   meter.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
   meter.setAttribute("aria-valuetext", `${durability} game points remaining`);
   disabledBanner.hidden = durability > 0;
-  impactOutput.textContent = durability > 0 ? impactOutput.textContent : "Target disabled";
+  impactOutput.textContent = durability > 0 ? impactOutput.textContent : "Target destroyed";
 }
 
 function setTarget(index) {
@@ -460,17 +479,67 @@ function spawnEffects(point, materialId, destroyed, explosive) {
     scene.add(mesh);
     effects.push({ mesh, velocity: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3), age: 0, life: destroyed ? 1.4 : 0.7 });
   }
-  if (explosive) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa02e, transparent: true, opacity: 0.6 }));
+  if (explosive || destroyed) {
+    const color = explosive ? 0xffa02e : 0xffd166;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(destroyed ? 1 : 0.7, 16, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
     mesh.position.copy(point);
     scene.add(mesh);
     effects.push({ mesh, velocity: new THREE.Vector3(), age: 0, life: 0.4, blast: true });
   }
 }
 
+function breakTarget(point, materialId) {
+  const wood = ["plywood", "two-by-four", "two-by-six"].includes(materialId);
+  const steel = materialId === "steel";
+  const color = wood ? 0xc28b52 : steel ? 0x9aadb2 : 0xaaa49a;
+  const count = wood ? 48 : 42;
+  targetRoot.updateMatrixWorld(true);
+
+  for (let i = 0; i < count; i += 1) {
+    const size = 0.22 + Math.random() * 0.22;
+    const geometry = wood
+      ? new THREE.BoxGeometry(size * 2.4, size * 0.32, size * 0.6)
+      : steel
+        ? new THREE.BoxGeometry(size * 1.7, size * 0.18, size)
+        : new THREE.BoxGeometry(size, size * (0.65 + Math.random() * 0.5), size);
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({ color, transparent: true }),
+    );
+    const localPosition = new THREE.Vector3(
+      (Math.random() - 0.5) * 3.05,
+      (Math.random() - 0.5) * 2.2,
+      (Math.random() - 0.5) * 0.4,
+    );
+    mesh.position.copy(targetRoot.localToWorld(localPosition));
+    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    scene.add(mesh);
+
+    const velocity = mesh.position.clone().sub(point);
+    velocity.y = Math.abs(velocity.y) + 0.7;
+    velocity.normalize().multiplyScalar(1.2 + Math.random() * 2.2);
+    velocity.y += 1.4 + Math.random() * 1.5;
+    effects.push({
+      mesh,
+      velocity,
+      spin: new THREE.Vector3(
+        (Math.random() - 0.5) * 12,
+        (Math.random() - 0.5) * 12,
+        (Math.random() - 0.5) * 12,
+      ),
+      debris: true,
+      age: 0,
+      life: 4.5,
+    });
+  }
+
+  targetRoot.visible = false;
+}
+
 function reload() {
   if (reloadUntil || ammo === devices[deviceIndex].capacity) return;
-  reloadUntil = performance.now() + devices[deviceIndex].reload;
+  reloadStartedAt = performance.now();
+  reloadUntil = reloadStartedAt + devices[deviceIndex].reload;
   statusMessage.textContent = "Reloading...";
   updateReadout();
 }
@@ -517,12 +586,14 @@ function fire() {
   const device = devices[deviceIndex];
   if (reloadUntil || now - lastShotAt < device.interval) return;
   if (ammo === 0) {
-    statusMessage.textContent = "Empty. Press F or select Reload.";
+    statusMessage.textContent = "Empty. Press R or select Reload.";
     return;
   }
   lastShotAt = now;
   ammo -= 1;
   shots += 1;
+  recoilPitch = Math.min(recoilPitch + 0.045, 0.15);
+
   camera.updateMatrixWorld();
   const origin = camera.getWorldPosition(new THREE.Vector3());
   const direction = camera.getWorldDirection(new THREE.Vector3());
@@ -560,10 +631,11 @@ function updateSimulation(delta) {
       if (hit && durability > 0) {
         durability = Math.max(0, durability - projectile.device.damage);
         addImpactMark(hit);
-        impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${projectile.device.damage} GP`;
-        statusMessage.textContent = durability === 0 ? "Target disabled. Reset it or choose another target." : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
+        impactOutput.textContent = durability === 0 ? "Target destroyed" : `Hit — ${projectile.device.damage} GP`;
+        statusMessage.textContent = durability === 0 ? "Target destroyed. Reset it or choose another target." : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
         if (durability === 0) {
           spawnEffects(point, targets[targetIndex].id, true, false);
+          breakTarget(point, targets[targetIndex].id);
         }
       } else {
         impactOutput.textContent = "Miss";
@@ -587,6 +659,17 @@ function updateSimulation(delta) {
     const effect = effects[i];
     effect.age += delta;
     effect.mesh.position.addScaledVector(effect.velocity, delta);
+    if (effect.debris && effect.mesh.position.y < 0.08) {
+      effect.mesh.position.y = 0.08;
+      effect.velocity.y = Math.abs(effect.velocity.y) * 0.25;
+      effect.velocity.x *= 0.7;
+      effect.velocity.z *= 0.7;
+    }
+    if (effect.spin) {
+      effect.mesh.rotation.x += effect.spin.x * delta;
+      effect.mesh.rotation.y += effect.spin.y * delta;
+      effect.mesh.rotation.z += effect.spin.z * delta;
+    }
     if (!effect.blast) effect.velocity.y -= 5 * delta;
     else effect.mesh.scale.setScalar(1 + effect.age * 3);
     effect.mesh.material.opacity = Math.max(0, 1 - effect.age / effect.life);
@@ -608,10 +691,55 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
-function render() {
-  updateSimulation(Math.min(clock.getDelta(), 0.05));
+function render(now = performance.now()) {
+  const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.05);
+  lastFrameTime = now;
+  recoilPitch *= Math.exp(-9 * deltaTime);
+  updateMovement(deltaTime);
+  camera.rotation.set(pitch + recoilPitch, yaw, 0);
+  updateSimulation(deltaTime);
+  updateReloadAnimation(now);
   renderer.render(scene, camera);
   window.requestAnimationFrame(render);
+}
+
+function updateReloadAnimation(now) {
+  const progress = reloadUntil
+    ? THREE.MathUtils.clamp((now - reloadStartedAt) / devices[deviceIndex].reload, 0, 1)
+    : 0;
+  const dip = Math.sin(progress * Math.PI) * 0.18;
+  loadoutRoot.position.set(
+    loadoutRestPosition.x,
+    loadoutRestPosition.y - dip,
+    loadoutRestPosition.z + dip * 0.4,
+  );
+
+  if (!reloadPart || !reloadPartHome) return;
+  const ejectProgress = progress < 0.22
+    ? progress / 0.22
+    : progress < 0.68
+      ? 1
+      : (1 - progress) / 0.32;
+  reloadPart.position.y = reloadPartHome.y - Math.max(0, ejectProgress) * 0.3;
+}
+
+function updateMovement(deltaTime) {
+  const forward = Number(movementKeys.has("w")) - Number(movementKeys.has("s"));
+  const strafe = Number(movementKeys.has("d")) - Number(movementKeys.has("a"));
+  const magnitude = Math.hypot(forward, strafe);
+  if (magnitude === 0) return;
+
+  const step = (movementSpeed * deltaTime) / magnitude;
+  camera.position.x = THREE.MathUtils.clamp(
+    camera.position.x + (strafe * Math.cos(yaw) - forward * Math.sin(yaw)) * step,
+    -6,
+    6,
+  );
+  camera.position.z = THREE.MathUtils.clamp(
+    camera.position.z + (-strafe * Math.sin(yaw) - forward * Math.cos(yaw)) * step,
+    -18,
+    10,
+  );
 }
 
 function enterRange() {
@@ -711,7 +839,6 @@ document.addEventListener("pointerlockerror", () => {
 function applyAim(deltaX, deltaY) {
   yaw -= deltaX * 0.002;
   pitch = THREE.MathUtils.clamp(pitch - deltaY * 0.002, -0.42, 0.42);
-  camera.rotation.set(pitch, yaw, 0);
 }
 
 document.addEventListener("mousemove", (event) => {
@@ -722,16 +849,29 @@ document.addEventListener("mousemove", (event) => {
 document.addEventListener("keydown", (event) => {
   const focusedTag = document.activeElement?.tagName;
   if (focusedTag === "SELECT" || focusedTag === "INPUT" || focusedTag === "TEXTAREA") return;
+  const key = event.key.toLowerCase();
+  if (["w", "a", "s", "d"].includes(key)) {
+    event.preventDefault();
+    movementKeys.add(key);
+    return;
+  }
+  if (event.repeat) return;
   if (event.code === "Space") {
     event.preventDefault();
     fire();
-  } else if (event.key.toLowerCase() === "r") {
-    resetTarget();
-  } else if (event.key.toLowerCase() === "f") {
+  } else if (key === "r") {
     reload();
-  } else if (event.key.toLowerCase() === "t") {
+  } else if (key === "e") {
+    resetTarget();
+  } else if (key === "t") {
     setTarget(targetIndex + 1);
-  } else if (event.key.toLowerCase() === "q") {
+  } else if (key === "q") {
     setDevice(deviceIndex + 1);
   }
 });
+
+document.addEventListener("keyup", (event) => {
+  movementKeys.delete(event.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => movementKeys.clear());
