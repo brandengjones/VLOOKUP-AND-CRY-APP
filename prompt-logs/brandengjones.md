@@ -87,3 +87,10 @@
 
 **Summary of response:** Used the supplied images as visual inspiration for the requested stylized loadouts.
 **Files changed:** README.md, index.html, spec.md, src/game.js, prompt-logs/brandengjones.md
+
+## 2026-12-03 13:34 (local time)
+**Prompt:**
+> adjust the height of the table so it is not glitching into the gun, make the guns larger and more realistic with detail etc. Change the yellow colors to grey and make it so I can adjust the range. Make it so more and more damage is visible as you shoot the wall or material
+
+**Summary of response:** Lowered the table, refined the enlarged stylized loadout models, switched yellow accents to grey, added adjustable target distance, and made material-specific impact damage accumulate.
+**Files changed:** README.md, index.html, styles.css, spec.md, src/game.js, prompt-logs/brandengjones.md

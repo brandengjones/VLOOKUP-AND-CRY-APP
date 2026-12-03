@@ -15,8 +15,9 @@ Open `http://localhost:8000`. The page loads Three.js from a pinned CDN, so an i
 ## Controls
 
 - Select a target and range loadout in the side panel.
+- Move the target distance slider between 20 ft and 75 ft; changing distance preserves existing target damage.
 - Choose **Enter range** to capture the mouse, or drag within the scene to aim if mouse capture is unavailable.
 - Click or press **Space** to fire; use **Escape** to release the mouse.
 - Press **F** to reload, **R** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
 
-Projectiles travel visibly before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.
+Projectiles travel visibly before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Impacts leave accumulating, material-specific marks until the target is reset or changed; a disabled target remains visible. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.
