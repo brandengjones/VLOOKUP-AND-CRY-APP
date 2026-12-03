@@ -81,3 +81,10 @@
 
 **Summary of response:** Extended the worker animation so he finishes assembling the target, walks toward the player along the side of the lane, and holds a thumbs-up without blocking the crosshair. Updated the README and specification.
 **Files changed:** src/game.js, spec.md, README.md, prompt-logs/orlandge.md
+
+## 2026-12-03 14:56 (local time)
+**Prompt:**
+> make the thumbs up look more realistic
+
+**Summary of response:** Refined the worker's gloved thumbs-up with a palm, curled fingers, and an extended thumb, and lengthened the pose so it is easier to see. Verified the render and worker build/fire flow in the browser with no page or console errors.
+**Files changed:** src/game.js, README.md, spec.md, prompt-logs/orlandge.md

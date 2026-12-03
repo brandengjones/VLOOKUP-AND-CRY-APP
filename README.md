@@ -25,4 +25,4 @@ Open `http://localhost:8000`. The page loads Three.js from a pinned CDN, so an i
 
 Stylized bullets, rockets, and grenades travel visibly from the loadout toward the crosshair before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Impacts leave accumulating, material-specific marks until the target is reset or changed; at zero game points, the target breaks into material-colored debris that falls away. Resetting or selecting a target restores it. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.
 
-A small PPE-equipped worker quickly assembles each selected or reset target, then walks over to the player and gives a thumbs-up.
+A small PPE-equipped worker quickly assembles each selected or reset target, then walks over to the player and gives a gloved thumbs-up.

@@ -89,6 +89,7 @@ let builderArms = [];
 let builderLegs = [];
 let builderToolParts = [];
 let builderThumb = null;
+let builderRightGlove = null;
 let builderPhase = "hidden";
 let walkStartedAt = 0;
 let walkDuration = 0;
@@ -101,7 +102,7 @@ const movementKeys = new Set();
 const movementSpeed = 4;
 const buildDuration = 850;
 const builderWalkSpeed = 4;
-const thumbsUpDuration = 1800;
+const thumbsUpDuration = 3000;
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -417,11 +418,54 @@ function createBuilder() {
     builderRoot.add(arm);
     addPart(arm, new THREE.BoxGeometry(0.15, 0.35, 0.16), materials.vest, [0, -0.17, 0]);
     addPart(arm, new THREE.BoxGeometry(0.13, 0.32, 0.13), materials.pants, [0, -0.48, 0.035]);
-    addPart(arm, new THREE.SphereGeometry(0.075, 8, 6), materials.gloves, [0, -0.67, 0.08]);
+    const glove = addPart(arm, new THREE.SphereGeometry(0.075, 8, 6), materials.gloves, [0, -0.67, 0.08]);
     builderArms.push(arm);
     if (side > 0) {
-      builderThumb = addPart(arm, new THREE.BoxGeometry(0.07, 0.18, 0.07), materials.gloves, [0.07, -0.78, 0.08]);
+      builderRightGlove = glove;
+      builderThumb = new THREE.Group();
+      builderThumb.position.set(0, -0.67, 0.08);
       builderThumb.visible = false;
+      arm.add(builderThumb);
+      const palm = addPart(
+        builderThumb,
+        new THREE.SphereGeometry(0.1, 12, 8),
+        materials.gloves,
+        [0, 0, 0],
+      );
+      palm.scale.set(0.82, 1, 0.68);
+      for (let finger = 0; finger < 4; finger += 1) {
+        const x = (finger - 1.5) * 0.045;
+        addPart(
+          builderThumb,
+          new THREE.CapsuleGeometry(0.022, 0.055, 4, 8),
+          materials.gloves,
+          [x, 0.055, 0.035],
+        );
+        addPart(
+          builderThumb,
+          new THREE.SphereGeometry(0.022, 8, 6),
+          materials.gloves,
+          [x, 0.012, 0.085],
+        );
+      }
+      addPart(
+        builderThumb,
+        new THREE.CapsuleGeometry(0.03, 0.08, 4, 8),
+        materials.gloves,
+        [0.09, -0.09, 0.035],
+      );
+      addPart(
+        builderThumb,
+        new THREE.CapsuleGeometry(0.028, 0.1, 4, 8),
+        materials.gloves,
+        [0.1, -0.18, 0.035],
+      );
+      addPart(
+        builderThumb,
+        new THREE.SphereGeometry(0.03, 8, 6),
+        materials.gloves,
+        [0.1, -0.25, 0.035],
+      );
     }
     if (side > 0) {
       builderToolParts.push(addPart(arm, new THREE.BoxGeometry(0.045, 0.38, 0.045), materials.tool, [0.09, -0.58, 0.1]));
@@ -441,6 +485,7 @@ function startConstruction() {
   builderToolParts.forEach((part) => {
     part.visible = true;
   });
+  builderRightGlove.visible = true;
   builderThumb.visible = false;
   targetMeshes.forEach((mesh) => {
     const height = mesh.geometry.parameters.height;
@@ -512,10 +557,12 @@ function updateConstruction(now) {
       builderRoot.position.copy(builderWalkEnd);
       builderArms.forEach((arm) => arm.rotation.set(0, 0, 0));
       builderArms[1].rotation.z = 2.4;
+      builderThumb.rotation.z = Math.PI - builderArms[1].rotation.z;
       builderLegs.forEach((leg) => leg.rotation.set(0, 0, 0));
       builderToolParts.forEach((part) => {
         part.visible = false;
       });
+      builderRightGlove.visible = false;
       builderThumb.visible = true;
       statusMessage.textContent = "The worker gives you a thumbs-up.";
     }
@@ -528,6 +575,7 @@ function updateConstruction(now) {
       builderPhase = "hidden";
       builderRoot.visible = false;
       builderArms[1].rotation.set(0, 0, 0);
+      builderRightGlove.visible = true;
       builderThumb.visible = false;
       builderToolParts.forEach((part) => {
         part.visible = true;
