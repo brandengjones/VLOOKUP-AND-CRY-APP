@@ -10,15 +10,20 @@ const targets = [
 ];
 
 const devices = [
-  { id: "spark", name: "Trail Carbine", damage: 14, color: 0xffd447 },
-  { id: "arc", name: "Echo Burst Blaster", damage: 22, color: 0x41e4d1 },
-  { id: "nova", name: "Meteor Launcher", damage: 36, color: 0xff6d8d },
+  { id: "ar15", name: "AR-15 inspired", damage: 14, energy: 140, speed: 45, interval: 250, capacity: 12, reload: 1800 },
+  { id: "m16", name: "M16 inspired", damage: 18, energy: 180, speed: 50, interval: 180, capacity: 16, reload: 2000 },
+  { id: "rocket", name: "Rocket launcher", damage: 55, energy: 550, speed: 16, interval: 1100, capacity: 1, reload: 2400, explosive: true },
+  { id: "grenade", name: "Grenade launcher", damage: 38, energy: 380, speed: 20, interval: 650, capacity: 4, reload: 2200, explosive: true },
 ];
 
 const canvas = document.querySelector("#range-canvas");
 const targetSelect = document.querySelector("#target-select");
+const distanceInput = document.querySelector("#range-distance");
+const distanceOutput = document.querySelector("#distance-value");
 const deviceSelect = document.querySelector("#device-select");
 const damageOutput = document.querySelector("#device-damage");
+const energyOutput = document.querySelector("#device-energy");
+const ammoOutput = document.querySelector("#ammo-status");
 const targetTitle = document.querySelector("#scene-target-name");
 const targetReadout = document.querySelector("#readout-target");
 const durabilityOutput = document.querySelector("#durability-value");
@@ -50,11 +55,12 @@ const raycaster = new THREE.Raycaster();
 const targetRoot = new THREE.Group();
 targetRoot.position.set(0, 1.65, -9);
 scene.add(targetRoot);
+const targetFrame = new THREE.Group();
+scene.add(targetFrame);
 
 const loadoutRoot = new THREE.Group();
-loadoutRoot.position.set(0.64, -0.58, -1.65);
-loadoutRoot.rotation.set(-0.08, -0.12, 0.06);
-loadoutRoot.scale.setScalar(0.48);
+loadoutRoot.position.set(0.5, -0.32, -1.45);
+loadoutRoot.scale.setScalar(0.72);
 camera.add(loadoutRoot);
 
 let targetMeshes = [];
@@ -67,7 +73,11 @@ let pitch = 0;
 let recoilPitch = 0;
 let lastFrameTime = performance.now();
 let lastShotAt = 0;
-let impactTimers = [];
+let ammo = devices[0].capacity;
+let reloadUntil = 0;
+let generation = 0;
+const projectiles = [];
+const effects = [];
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -194,39 +204,54 @@ function buildLoadoutModel() {
   loadoutRoot.clear();
 
   const device = devices[deviceIndex];
-  const shell = new THREE.MeshStandardMaterial({ color: 0x315783, roughness: 0.32 });
-  const accent = new THREE.MeshStandardMaterial({
-    color: device.color,
-    emissive: device.color,
-    emissiveIntensity: 0.24,
-    roughness: 0.28,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x172b4e, roughness: 0.48 });
+  const shell = new THREE.MeshStandardMaterial({ color: device.id === "grenade" ? 0x8b795f : 0x343b3c, roughness: 0.65 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0x78838a, roughness: 0.48, metalness: 0.25 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x202426, roughness: 0.6 });
+  for (const material of [shell, accent, dark]) material.depthTest = false;
   const addPart = (geometry, material, position, rotation = [0, 0, 0]) => {
     const part = new THREE.Mesh(geometry, material);
     part.position.set(...position);
     part.rotation.set(...rotation);
+    part.renderOrder = 10;
     loadoutRoot.add(part);
   };
 
-  addPart(new THREE.BoxGeometry(0.42, 0.22, 0.54), shell, [0, 0, 0]);
-  addPart(new THREE.BoxGeometry(0.3, 0.08, 0.24), accent, [0, 0.15, 0.02]);
-  addPart(new THREE.BoxGeometry(0.16, 0.27, 0.15), dark, [0.02, -0.2, 0.12], [0.12, 0, -0.08]);
-  addPart(
-    new THREE.CylinderGeometry(0.1, 0.13, 0.22, 10),
-    shell,
-    [0, 0.02, -0.35],
-    [Math.PI / 2, 0, 0],
-  );
-  addPart(
-    new THREE.TorusGeometry(0.105, 0.025, 8, 16),
-    accent,
-    [0, 0.02, -0.47],
-    [Math.PI / 2, 0, 0],
-  );
-
-  const coreSize = device.id === "nova" ? 0.13 : 0.075;
-  addPart(new THREE.SphereGeometry(coreSize, 12, 8), accent, [0, 0.02, -0.47]);
+  addPart(new THREE.BoxGeometry(0.28, 0.23, 0.7), shell, [0, 0, 0]);
+  addPart(new THREE.BoxGeometry(0.16, 0.29, 0.16), dark, [0, -0.22, 0.2], [0.18, 0, 0]);
+  addPart(new THREE.BoxGeometry(0.22, 0.16, 0.48), shell, [0, 0.02, 0.5]);
+  addPart(new THREE.BoxGeometry(0.25, 0.23, 0.12), dark, [0, 0.01, 0.73]);
+  addPart(new THREE.BoxGeometry(0.18, 0.04, 0.65), dark, [0, 0.15, -0.15]);
+  for (let z = -0.4; z <= 0.1; z += 0.1) {
+    addPart(new THREE.BoxGeometry(0.22, 0.025, 0.035), accent, [0, 0.18, z]);
+  }
+  addPart(new THREE.TorusGeometry(0.1, 0.014, 6, 12, Math.PI), dark, [0, -0.13, 0.06], [0, Math.PI / 2, Math.PI]);
+  if (device.id === "rocket") {
+    addPart(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 12), shell, [0, 0.08, -0.3], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.17, 0.38, 12), dark, [0, 0.08, -1.12], [-Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), accent, [0, 0.08, -0.75], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.12, 0.23, 0.12), dark, [0, -0.16, -0.45], [0.2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.12, 0.16, 0.2), dark, [0, 0.3, -0.15]);
+  } else if (device.id === "grenade") {
+    addPart(new THREE.CylinderGeometry(0.25, 0.25, 0.3, 12), shell, [0, -0.12, -0.2], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.75, 12), dark, [0, 0.04, -0.64], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.15, 0.12, 0.22), dark, [0, 0.23, -0.12]);
+    for (const x of [-0.16, 0, 0.16]) {
+      addPart(new THREE.CylinderGeometry(0.05, 0.05, 0.31, 8), accent, [x, -0.12, -0.2], [Math.PI / 2, 0, 0]);
+    }
+    addPart(new THREE.BoxGeometry(0.12, 0.2, 0.1), dark, [0, -0.15, -0.75]);
+  } else {
+    addPart(new THREE.BoxGeometry(0.18, 0.22, 0.16), dark, [0, -0.2, -0.08], [-0.16, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.2, 0.16, 0.67), shell, [0, 0.02, -0.62]);
+    addPart(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), dark, [0, 0.02, -1.14], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.12, 0.1, device.id === "m16" ? 0.36 : 0.22), dark, [0, 0.17, 0]);
+    for (const z of [-0.85, -0.7, -0.55, -0.4]) {
+      addPart(new THREE.BoxGeometry(0.025, 0.06, 0.08), accent, [0.11, 0.02, z]);
+    }
+    addPart(new THREE.BoxGeometry(0.025, 0.08, 0.18), accent, [0.15, 0.04, 0.1]);
+    addPart(new THREE.BoxGeometry(0.12, 0.14, 0.05), dark, [0, 0.16, -0.94]);
+    addPart(new THREE.BoxGeometry(0.16, 0.05, 0.2), accent, [0, -0.32, -0.07]);
+  }
+  addPart(new THREE.BoxGeometry(0.08, 0.03, 0.2), accent, [0, 0.13, 0.12]);
 }
 
 function createRange() {
@@ -262,11 +287,16 @@ function createRange() {
   addBox(scene, [0.35, 5, 28], [-7.3, 2.45, -8], wallMaterial);
   addBox(scene, [0.35, 5, 28], [7.3, 2.45, -8], wallMaterial);
 
-  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#ffc94d", roughness: 0.58 });
-  addBox(scene, [0.16, 3.2, 0.18], [-1.86, 1.58, -8.72], frameMaterial);
-  addBox(scene, [0.16, 3.2, 0.18], [1.86, 1.58, -8.72], frameMaterial);
-  addBox(scene, [3.88, 0.16, 0.18], [0, 3.1, -8.72], frameMaterial);
-  addBox(scene, [4.6, 0.22, 1.2], [0, 0.1, -8.3], frameMaterial);
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#777f82", roughness: 0.7 });
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: "#626d73", roughness: 0.9 });
+  addBox(scene, [14.9, 0.22, 28], [0, 5.05, -8], roofMaterial);
+  for (const z of [-20, -14, -8, -2, 4]) {
+    addBox(scene, [14.6, 0.18, 0.2], [0, 4.86, z], frameMaterial);
+  }
+  addBox(targetFrame, [0.16, 3.2, 0.18], [-1.86, 1.58, 0.28], frameMaterial);
+  addBox(targetFrame, [0.16, 3.2, 0.18], [1.86, 1.58, 0.28], frameMaterial);
+  addBox(targetFrame, [3.88, 0.16, 0.18], [0, 3.1, 0.28], frameMaterial);
+  addBox(targetFrame, [4.6, 0.22, 1.2], [0, 0.1, 0.7], frameMaterial);
 
   const backWall = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 8),
@@ -274,6 +304,24 @@ function createRange() {
   );
   backWall.position.set(0, 4, -23);
   scene.add(backWall);
+
+  const lane = new THREE.MeshStandardMaterial({ color: "#465960", roughness: 0.9 });
+  const trim = new THREE.MeshStandardMaterial({ color: "#a1a8aa", roughness: 0.8 });
+  addBox(scene, [10, 0.08, 25], [0, 0.01, -6], lane);
+  for (const x of [-4.6, -2.3, 2.3, 4.6]) {
+    addBox(scene, [0.06, 0.02, 24], [x, 0.07, -6], trim);
+    addBox(scene, [0.09, 2.8, 4], [x, 1.4, 4], wallMaterial);
+  }
+  for (const z of [-3, -9, -15]) {
+    addBox(scene, [9.4, 0.025, 0.08], [0, 0.07, z], trim);
+  }
+  addBox(scene, [10, 0.18, 1.1], [0, 0.58, 3.4], frameMaterial);
+  addBox(scene, [10, 0.15, 0.3], [0, 4.4, -4], frameMaterial);
+  for (const x of [-5, 5]) {
+    for (const z of [-16, -10, -4, 2]) {
+      addBox(scene, [0.22, 4.7, 0.22], [x, 2.35, z], frameMaterial);
+    }
+  }
 }
 
 function updateReadout() {
@@ -282,6 +330,8 @@ function updateReadout() {
   targetTitle.textContent = target.name;
   targetReadout.textContent = target.name;
   damageOutput.textContent = `${device.damage} GP`;
+  energyOutput.textContent = `${device.energy} J fictional energy`;
+  ammoOutput.textContent = reloadUntil ? "Reloading..." : `${ammo} / ${device.capacity} rounds`;
   durabilityOutput.textContent = `${durability} GP`;
   shotOutput.textContent = `${shots} ${shots === 1 ? "shot" : "shots"}`;
   const ratio = Math.max(0, Math.min(1, durability / target.durability));
@@ -293,6 +343,7 @@ function updateReadout() {
 }
 
 function setTarget(index) {
+  generation += 1;
   targetIndex = (index + targets.length) % targets.length;
   targetSelect.value = targets[targetIndex].id;
   durability = targets[targetIndex].durability;
@@ -301,9 +352,25 @@ function setTarget(index) {
   buildTarget();
 }
 
+function setDistance() {
+  const feet = Number(distanceInput.value);
+  const targetZ = camera.position.z - feet / 3.28084;
+  targetRoot.position.z = targetZ;
+  targetFrame.position.z = targetZ;
+  targetRoot.updateMatrixWorld(true);
+  const aimPoint = new THREE.Vector3(0, 0, -feet / 3.28084);
+  const aimDirection = aimPoint.sub(loadoutRoot.position).normalize();
+  loadoutRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), aimDirection);
+  distanceOutput.textContent = `${feet} ft`;
+  distanceInput.setAttribute("aria-valuetext", `${feet} feet`);
+}
+
 function setDevice(index) {
   deviceIndex = (index + devices.length) % devices.length;
   deviceSelect.value = devices[deviceIndex].id;
+  ammo = devices[deviceIndex].capacity;
+  reloadUntil = 0;
+  lastShotAt = 0;
   updateReadout();
   buildLoadoutModel();
   statusMessage.textContent = `${devices[deviceIndex].name} selected. Damage is a fictional game value.`;
@@ -313,11 +380,13 @@ function clearImpacts() {
   for (const impact of targetRoot.children.filter((child) => child.userData.isImpact)) {
     targetRoot.remove(impact);
     impact.geometry.dispose();
+    impact.material.map?.dispose();
     impact.material.dispose();
   }
 }
 
 function resetTarget() {
+  generation += 1;
   durability = targets[targetIndex].durability;
   targetRoot.visible = true;
   clearImpacts();
@@ -326,61 +395,211 @@ function resetTarget() {
   updateReadout();
 }
 
-function addImpactMark(hit, color) {
+function addImpactMark(hit) {
+  const target = targets[targetIndex];
+  const wood = ["plywood", "two-by-four", "two-by-six"].includes(target.id);
+  const surface = document.createElement("canvas");
+  surface.width = 256;
+  surface.height = 256;
+  const context = surface.getContext("2d");
+  const metal = target.id === "steel";
+  context.fillStyle = metal ? "#465156" : wood ? "#55341f" : "#44413f";
+  context.beginPath();
+  for (let i = 0; i < 16; i += 1) {
+    const angle = i * Math.PI / 8;
+    const radius = 30 + Math.random() * 18;
+    const x = 128 + Math.cos(angle) * radius;
+    const y = 128 + Math.sin(angle) * radius;
+    if (i === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fill();
+  context.strokeStyle = metal ? "#d3d9d9" : wood ? "#e5ba7b" : "#cbc7bd";
+  context.lineWidth = metal ? 6 : 8;
+  context.stroke();
+  context.strokeStyle = metal ? "#667274" : wood ? "#744728" : "#57544f";
+  context.lineWidth = wood ? 4 : 3;
+  for (let i = 0; i < (metal ? 5 : 10); i += 1) {
+    const angle = wood ? (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.6 : i * Math.PI / 5;
+    const length = 65 + Math.random() * 45;
+    context.beginPath();
+    context.moveTo(128 + Math.cos(angle) * 30, 128 + Math.sin(angle) * 30);
+    context.lineTo(128 + Math.cos(angle) * length * 0.6 + 8, 128 + Math.sin(angle) * length * 0.6 - 6);
+    context.lineTo(128 + Math.cos(angle) * length, 128 + Math.sin(angle) * length);
+    context.stroke();
+  }
+  const texture = new THREE.CanvasTexture(surface);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const size = 0.38 + (1 - durability / target.durability) * 0.6;
   const mark = new THREE.Mesh(
-    new THREE.RingGeometry(0.035, 0.095, 14),
-    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.94 }),
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, depthWrite: false }),
   );
   targetRoot.updateMatrixWorld(true);
   mark.position.copy(targetRoot.worldToLocal(hit.point.clone()));
-  mark.position.z += 0.012;
+  const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  normal.transformDirection(targetRoot.matrixWorld.clone().invert());
+  mark.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+  const markCount = targetRoot.children.filter((child) => child.userData.isImpact).length;
+  mark.position.addScaledVector(normal, 0.006 + markCount * 0.001);
   mark.userData.isImpact = true;
   targetRoot.add(mark);
 }
 
-function showTracer(origin, end, color) {
-  const geometry = new THREE.BufferGeometry().setFromPoints([origin, end]);
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.86 });
-  const tracer = new THREE.Line(geometry, material);
-  scene.add(tracer);
-  const timer = window.setTimeout(() => {
-    scene.remove(tracer);
-    geometry.dispose();
-    material.dispose();
-    impactTimers = impactTimers.filter((item) => item !== timer);
-  }, 110);
-  impactTimers.push(timer);
+function spawnEffects(point, materialId, destroyed, explosive) {
+  const wood = ["plywood", "two-by-four", "two-by-six"].includes(materialId);
+  const color = explosive ? 0xffa43b : materialId === "steel" ? 0xffe07a : wood ? 0xc28b52 : 0xaaa49a;
+  const count = destroyed ? 24 : explosive ? 18 : 8;
+  for (let i = 0; i < count; i += 1) {
+    const size = destroyed ? 0.12 : 0.06;
+    const geometry = wood
+      ? new THREE.BoxGeometry(size * 2.5, size * 0.3, size * 0.5)
+      : new THREE.BoxGeometry(size, size * (materialId === "steel" ? 0.2 : 0.8), size);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true }));
+    mesh.position.copy(point);
+    scene.add(mesh);
+    effects.push({ mesh, velocity: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3), age: 0, life: destroyed ? 1.4 : 0.7 });
+  }
+  if (explosive) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa02e, transparent: true, opacity: 0.6 }));
+    mesh.position.copy(point);
+    scene.add(mesh);
+    effects.push({ mesh, velocity: new THREE.Vector3(), age: 0, life: 0.4, blast: true });
+  }
+}
+
+function reload() {
+  if (reloadUntil || ammo === devices[deviceIndex].capacity) return;
+  reloadUntil = performance.now() + devices[deviceIndex].reload;
+  statusMessage.textContent = "Reloading...";
+  updateReadout();
+}
+
+function createProjectile(device) {
+  const projectile = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({
+    color: device.id === "rocket" ? 0x58625c : device.id === "grenade" ? 0x586047 : 0xb39259,
+    roughness: 0.52,
+    metalness: 0.42,
+  });
+  const detail = new THREE.MeshStandardMaterial({ color: 0x343b3c, roughness: 0.65, metalness: 0.25 });
+  const addPart = (geometry, material, position, rotation = [0, 0, 0]) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(...position);
+    part.rotation.set(...rotation);
+    projectile.add(part);
+  };
+  if (device.id === "rocket") {
+    addPart(new THREE.CylinderGeometry(0.11, 0.11, 0.44, 12), body, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.11, 0.21, 12), detail, [0, 0, -0.325], [-Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.045, 12), detail, [0, 0, 0.2], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 4; i += 1) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.15), detail);
+      fin.position.set(Math.cos(i * Math.PI / 2) * 0.13, Math.sin(i * Math.PI / 2) * 0.13, 0.14);
+      fin.rotation.z = i * Math.PI / 2;
+      projectile.add(fin);
+    }
+  } else if (device.id === "grenade") {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), body);
+    shell.scale.z = 1.45;
+    projectile.add(shell);
+    addPart(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), detail, [0, 0, 0.13], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12), detail, [0, 0, -0.16], [Math.PI / 2, 0, 0]);
+  } else {
+    addPart(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), body, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.04, 0.09, 10), detail, [0, 0, -0.125], [-Math.PI / 2, 0, 0]);
+  }
+  return projectile;
 }
 
 function fire() {
   const now = performance.now();
-  if (now - lastShotAt < 170) return;
+  const device = devices[deviceIndex];
+  if (reloadUntil || now - lastShotAt < device.interval) return;
+  if (ammo === 0) {
+    statusMessage.textContent = "Empty. Press F or select Reload.";
+    return;
+  }
   lastShotAt = now;
+  ammo -= 1;
   shots += 1;
   recoilPitch = Math.min(recoilPitch + 0.045, 0.15);
 
   camera.updateMatrixWorld();
   const origin = camera.getWorldPosition(new THREE.Vector3());
   const direction = camera.getWorldDirection(new THREE.Vector3());
-  raycaster.set(origin, direction);
-  const hits = targetRoot.visible ? raycaster.intersectObjects(targetMeshes, false) : [];
-  const hit = hits[0];
-  const end = hit ? hit.point : origin.clone().add(direction.multiplyScalar(18));
-  showTracer(origin, end, devices[deviceIndex].color);
-
-  if (hit && durability > 0) {
-    durability = Math.max(0, durability - devices[deviceIndex].damage);
-    addImpactMark(hit, devices[deviceIndex].color);
-    impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${devices[deviceIndex].damage} GP`;
-    statusMessage.textContent = durability === 0
-      ? "Target disabled. Reset it or choose another target."
-      : `Hit confirmed. ${devices[deviceIndex].damage} fictional GP removed.`;
-    if (durability === 0) targetRoot.visible = false;
-  } else {
-    impactOutput.textContent = "Miss";
-    statusMessage.textContent = "Miss. Aim at the target and fire again.";
-  }
+  const mesh = createProjectile(device);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
+  const position = origin.clone().addScaledVector(direction, 0.7);
+  const muzzle = loadoutRoot.localToWorld(new THREE.Vector3(0, device.id === "rocket" ? 0.08 : 0.02, device.id === "grenade" ? -1.02 : -1.3));
+  const visualOffset = muzzle.sub(position);
+  mesh.position.copy(position).add(visualOffset);
+  scene.add(mesh);
+  projectiles.push({ mesh, position, visualOffset, direction, device, distance: 0, generation });
+  impactOutput.textContent = "Projectile in flight";
+  statusMessage.textContent = "Projectile in flight.";
   updateReadout();
+}
+
+function updateSimulation(delta) {
+  if (reloadUntil && performance.now() >= reloadUntil) {
+    ammo = devices[deviceIndex].capacity;
+    reloadUntil = 0;
+    statusMessage.textContent = "Reload complete.";
+    updateReadout();
+  }
+  for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+    const projectile = projectiles[i];
+    const step = projectile.device.speed * delta;
+    raycaster.set(projectile.position, projectile.direction);
+    raycaster.far = step;
+    const hit = projectile.generation === generation && durability > 0
+      ? raycaster.intersectObjects(targetMeshes, false)[0] : null;
+    projectile.distance += step;
+    if (hit || projectile.distance >= 28) {
+      const point = hit ? hit.point : projectile.position.clone().addScaledVector(projectile.direction, step);
+      if (projectile.device.explosive || hit) spawnEffects(point, targets[targetIndex].id, false, projectile.device.explosive);
+      if (hit && durability > 0) {
+        durability = Math.max(0, durability - projectile.device.damage);
+        addImpactMark(hit);
+        impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${projectile.device.damage} GP`;
+        statusMessage.textContent = durability === 0 ? "Target disabled. Reset it or choose another target." : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
+        if (durability === 0) {
+          spawnEffects(point, targets[targetIndex].id, true, false);
+        }
+      } else {
+        impactOutput.textContent = "Miss";
+        statusMessage.textContent = "Miss. Aim at the target and fire again.";
+      }
+      scene.remove(projectile.mesh);
+      const materials = new Set();
+      projectile.mesh.traverse((part) => {
+        if (part.geometry) part.geometry.dispose();
+        if (part.material) materials.add(part.material);
+      });
+      materials.forEach((material) => material.dispose());
+      projectiles.splice(i, 1);
+      updateReadout();
+    } else {
+      projectile.position.addScaledVector(projectile.direction, step);
+      projectile.mesh.position.copy(projectile.position).addScaledVector(projectile.visualOffset, Math.max(0, 1 - projectile.distance / 5));
+    }
+  }
+  for (let i = effects.length - 1; i >= 0; i -= 1) {
+    const effect = effects[i];
+    effect.age += delta;
+    effect.mesh.position.addScaledVector(effect.velocity, delta);
+    if (!effect.blast) effect.velocity.y -= 5 * delta;
+    else effect.mesh.scale.setScalar(1 + effect.age * 3);
+    effect.mesh.material.opacity = Math.max(0, 1 - effect.age / effect.life);
+    if (effect.age >= effect.life) {
+      scene.remove(effect.mesh);
+      effect.mesh.geometry.dispose();
+      effect.mesh.material.dispose();
+      effects.splice(i, 1);
+    }
+  }
 }
 
 function resize() {
@@ -397,6 +616,7 @@ function render(now = performance.now()) {
   lastFrameTime = now;
   recoilPitch *= Math.exp(-9 * deltaTime);
   camera.rotation.set(pitch + recoilPitch, yaw, 0);
+  updateSimulation(deltaTime);
   renderer.render(scene, camera);
   window.requestAnimationFrame(render);
 }
@@ -423,6 +643,7 @@ function enterRange() {
 }
 
 createRange();
+setDistance();
 buildTarget();
 buildLoadoutModel();
 resize();
@@ -437,7 +658,9 @@ deviceSelect.addEventListener("change", () => {
   const nextIndex = devices.findIndex((device) => device.id === deviceSelect.value);
   setDevice(nextIndex);
 });
+distanceInput.addEventListener("input", setDistance);
 document.querySelector("#fire-button").addEventListener("click", fire);
+document.querySelector("#reload-button").addEventListener("click", reload);
 document.querySelector("#reset-button").addEventListener("click", resetTarget);
 enterRangeButton.addEventListener("click", enterRange);
 
@@ -510,6 +733,8 @@ document.addEventListener("keydown", (event) => {
     fire();
   } else if (event.key.toLowerCase() === "r") {
     resetTarget();
+  } else if (event.key.toLowerCase() === "f") {
+    reload();
   } else if (event.key.toLowerCase() === "t") {
     setTarget(targetIndex + 1);
   } else if (event.key.toLowerCase() === "q") {
