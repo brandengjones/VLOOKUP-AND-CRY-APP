@@ -32,3 +32,26 @@
 
 **Summary of response:** Merged the latest origin/main into the feature branch and resolved conflicts while preserving the upstream range features and camera recoil. Browser smoke checks confirmed the app rendered without console errors and target/loadout selectors, reload, and keyboard cycling worked.
 **Files changed:** README.md, index.html, prompt-logs/brandengjones.md, prompt-logs/bakerhod.md, spec.md, src/game.js, styles.css
+
+## 2026-12-03 13:54 (local time)
+**Prompt:**
+> enter in key commands:
+
+**Summary of response:** Started updating the game’s keyboard controls following the subsequent clarification.
+**Files changed:** none
+
+## 2026-12-03 13:56 (local time)
+**Prompt:**
+> enter in key commands:
+>
+> "r" for reload
+> "e" for reset target
+> "w" for move forward
+> "a" for move left
+> "s" for move backward
+> "d" for move right
+>
+> and leave the rest of the commands the same
+
+**Summary of response:** Remapped R to reload and E to reset, added continuous WASD movement, and updated the controls guide, README, and spec while preserving the other shortcuts.
+**Files changed:** README.md, index.html, prompt-logs/bakerhod.md, spec.md, src/game.js

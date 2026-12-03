@@ -18,7 +18,9 @@ Open `http://localhost:8000`. The page loads Three.js from a pinned CDN, so an i
 - Move the target distance slider between 20 ft and 75 ft; changing distance preserves existing target damage.
 - Choose **Enter range** to capture the mouse, or drag within the scene to aim if mouse capture is unavailable.
 - Click or press **Space** to fire; use **Escape** to release the mouse.
+- Hold **W**, **A**, **S**, or **D** to move forward, left, backward, or right in the range.
 - Each shot gives the camera a brief upward kick that settles back to your aim.
-- Press **F** to reload, **R** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
+- Press **R** to reload, **E** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
+- Reloading visibly lowers the loadout and moves its magazine or cartridge out and back into place.
 
-Stylized bullets, rockets, and grenades travel visibly from the loadout toward the crosshair before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Impacts leave accumulating, material-specific marks until the target is reset or changed; a disabled target remains visible. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.
+Stylized bullets, rockets, and grenades travel visibly from the loadout toward the crosshair before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Impacts leave accumulating, material-specific marks until the target is reset or changed; at zero game points, the target breaks into material-colored debris that falls away. Resetting or selecting a target restores it. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.
