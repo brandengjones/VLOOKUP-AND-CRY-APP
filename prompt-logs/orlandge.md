@@ -74,3 +74,10 @@
 
 **Summary of response:** Added a small, PPE-equipped worker who rapidly assembles selected or reset targets, with shooting gated until assembly finishes. Updated the specification and README.
 **Files changed:** src/game.js, spec.md, README.md, prompt-logs/orlandge.md
+
+## 2026-12-03 14:49 (local time)
+**Prompt:**
+> show him actually constructing a little bit and then have him walk up to the shooter and give him a thumbs up
+
+**Summary of response:** Extended the worker animation so he finishes assembling the target, walks toward the player along the side of the lane, and holds a thumbs-up without blocking the crosshair. Updated the README and specification.
+**Files changed:** src/game.js, spec.md, README.md, prompt-logs/orlandge.md

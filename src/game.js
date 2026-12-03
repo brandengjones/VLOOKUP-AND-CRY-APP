@@ -86,11 +86,22 @@ let generation = 0;
 let buildStartedAt = 0;
 let buildUntil = 0;
 let builderArms = [];
+let builderLegs = [];
+let builderToolParts = [];
+let builderThumb = null;
+let builderPhase = "hidden";
+let walkStartedAt = 0;
+let walkDuration = 0;
+let thumbsUpStartedAt = 0;
+const builderWalkStart = new THREE.Vector3();
+const builderWalkEnd = new THREE.Vector3(-1.25, 0, 1.2);
 const projectiles = [];
 const effects = [];
 const movementKeys = new Set();
 const movementSpeed = 4;
 const buildDuration = 850;
+const builderWalkSpeed = 4;
+const thumbsUpDuration = 1800;
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -388,12 +399,18 @@ function createBuilder() {
   addPart(builderRoot, new THREE.BoxGeometry(0.44, 0.035, 0.34), materials.helmet, [0, 1.54, 0]);
   addPart(builderRoot, new THREE.BoxGeometry(0.31, 0.06, 0.04), materials.glasses, [0, 1.44, 0.15]);
 
+  builderLegs = [];
   for (const x of [-0.12, 0.12]) {
-    addPart(builderRoot, new THREE.BoxGeometry(0.17, 0.56, 0.18), materials.pants, [x, 0.47, 0]);
-    addPart(builderRoot, new THREE.BoxGeometry(0.22, 0.14, 0.3), materials.boots, [x, 0.12, 0.045]);
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.75, 0);
+    builderRoot.add(leg);
+    addPart(leg, new THREE.BoxGeometry(0.17, 0.56, 0.18), materials.pants, [0, -0.28, 0]);
+    addPart(leg, new THREE.BoxGeometry(0.22, 0.14, 0.3), materials.boots, [0, -0.63, 0.045]);
+    builderLegs.push(leg);
   }
 
   builderArms = [];
+  builderToolParts = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
     arm.position.set(side * 0.25, 1.19, 0);
@@ -403,8 +420,12 @@ function createBuilder() {
     addPart(arm, new THREE.SphereGeometry(0.075, 8, 6), materials.gloves, [0, -0.67, 0.08]);
     builderArms.push(arm);
     if (side > 0) {
-      addPart(arm, new THREE.BoxGeometry(0.045, 0.38, 0.045), materials.tool, [0.09, -0.58, 0.1]);
-      addPart(arm, new THREE.BoxGeometry(0.2, 0.075, 0.08), materials.toolHead, [0.09, -0.39, 0.1]);
+      builderThumb = addPart(arm, new THREE.BoxGeometry(0.07, 0.18, 0.07), materials.gloves, [0.07, -0.78, 0.08]);
+      builderThumb.visible = false;
+    }
+    if (side > 0) {
+      builderToolParts.push(addPart(arm, new THREE.BoxGeometry(0.045, 0.38, 0.045), materials.tool, [0.09, -0.58, 0.1]));
+      builderToolParts.push(addPart(arm, new THREE.BoxGeometry(0.2, 0.075, 0.08), materials.toolHead, [0.09, -0.39, 0.1]));
     }
   }
 }
@@ -412,8 +433,15 @@ function createBuilder() {
 function startConstruction() {
   buildStartedAt = performance.now();
   buildUntil = buildStartedAt + buildDuration;
+  builderPhase = "building";
   builderRoot.position.set(-2.25, 0, targetRoot.position.z + 0.7);
   builderRoot.visible = true;
+  builderArms.forEach((arm) => arm.rotation.set(0, 0, 0));
+  builderLegs.forEach((leg) => leg.rotation.set(0, 0, 0));
+  builderToolParts.forEach((part) => {
+    part.visible = true;
+  });
+  builderThumb.visible = false;
   targetMeshes.forEach((mesh) => {
     const height = mesh.geometry.parameters.height;
     const restY = mesh.userData.buildRestY ?? mesh.position.y;
@@ -427,34 +455,84 @@ function startConstruction() {
 }
 
 function updateConstruction(now) {
-  if (!buildUntil) return;
-
-  const elapsed = now - buildStartedAt;
-  const lastDelay = Math.min((targetMeshes.length - 1) * 0.1, buildDuration * 0.45);
-  targetMeshes.forEach((mesh, index) => {
-    const delay = Math.min(index * 0.1, lastDelay);
-    const progress = THREE.MathUtils.clamp((elapsed - delay) / (buildDuration - delay), 0, 1);
-    const eased = 1 - (1 - progress) ** 3;
-    mesh.scale.y = 0.025 + eased * 0.975;
-    mesh.position.y = mesh.userData.buildRestY
-      - (mesh.geometry.parameters.height * (1 - mesh.scale.y)) / 2;
-  });
-
-  const workTime = elapsed / 1000;
-  builderRoot.position.y = Math.abs(Math.sin(workTime * 34)) * 0.035;
-  builderArms[0].rotation.x = Math.sin(workTime * 28) * 0.72;
-  builderArms[1].rotation.x = Math.sin(workTime * 28 + Math.PI) * 0.95;
-
-  if (now >= buildUntil) {
-    targetMeshes.forEach((mesh) => {
-      mesh.scale.y = 1;
-      mesh.position.y = mesh.userData.buildRestY;
+  if (buildUntil) {
+    const elapsed = now - buildStartedAt;
+    const lastDelay = Math.min((targetMeshes.length - 1) * 0.1, buildDuration * 0.45);
+    targetMeshes.forEach((mesh, index) => {
+      const delay = Math.min(index * 0.1, lastDelay);
+      const progress = THREE.MathUtils.clamp((elapsed - delay) / (buildDuration - delay), 0, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      mesh.scale.y = 0.025 + eased * 0.975;
+      mesh.position.y = mesh.userData.buildRestY
+        - (mesh.geometry.parameters.height * (1 - mesh.scale.y)) / 2;
     });
-    buildUntil = 0;
-    builderRoot.visible = false;
-    rangeState.textContent = document.pointerLockElement === canvas ? "AIMING" : "READY";
-    impactOutput.textContent = "Target ready";
-    statusMessage.textContent = "Target assembled. Ready to fire.";
+    const workTime = elapsed / 1000;
+    builderRoot.position.y = Math.abs(Math.sin(workTime * 34)) * 0.035;
+    builderArms[0].rotation.x = Math.sin(workTime * 28) * 0.72;
+    builderArms[1].rotation.x = Math.sin(workTime * 28 + Math.PI) * 0.95;
+
+    if (now >= buildUntil) {
+      targetMeshes.forEach((mesh) => {
+        mesh.scale.y = 1;
+        mesh.position.y = mesh.userData.buildRestY;
+      });
+      buildUntil = 0;
+      builderPhase = "walking";
+      builderRoot.position.y = 0;
+      builderWalkStart.copy(builderRoot.position);
+      builderWalkStart.y = 0;
+      builderWalkEnd.set(
+        camera.position.x - 1.25 * Math.cos(yaw) - 4.5 * Math.sin(yaw),
+        0,
+        camera.position.z + 1.25 * Math.sin(yaw) - 4.5 * Math.cos(yaw),
+      );
+      walkStartedAt = now;
+      walkDuration = Math.max(850, (builderWalkStart.distanceTo(builderWalkEnd) / builderWalkSpeed) * 1000);
+      rangeState.textContent = document.pointerLockElement === canvas ? "AIMING" : "READY";
+      impactOutput.textContent = "Target ready";
+      statusMessage.textContent = "Target assembled. The worker is walking over.";
+    }
+    return;
+  }
+
+  if (builderPhase === "walking") {
+    const elapsed = now - walkStartedAt;
+    const progress = THREE.MathUtils.clamp(elapsed / walkDuration, 0, 1);
+    builderRoot.position.lerpVectors(builderWalkStart, builderWalkEnd, progress);
+    const walkTime = elapsed / 1000;
+    builderRoot.position.y += Math.abs(Math.sin(walkTime * 10)) * 0.025;
+    builderLegs[0].rotation.x = Math.sin(walkTime * 10) * 0.55;
+    builderLegs[1].rotation.x = Math.sin(walkTime * 10 + Math.PI) * 0.55;
+    builderArms[0].rotation.x = Math.sin(walkTime * 10 + Math.PI) * 0.2;
+    builderArms[1].rotation.x = Math.sin(walkTime * 10) * 0.2;
+
+    if (progress === 1) {
+      builderPhase = "thumbs-up";
+      thumbsUpStartedAt = now;
+      builderRoot.position.copy(builderWalkEnd);
+      builderArms.forEach((arm) => arm.rotation.set(0, 0, 0));
+      builderArms[1].rotation.z = 2.4;
+      builderLegs.forEach((leg) => leg.rotation.set(0, 0, 0));
+      builderToolParts.forEach((part) => {
+        part.visible = false;
+      });
+      builderThumb.visible = true;
+      statusMessage.textContent = "The worker gives you a thumbs-up.";
+    }
+    return;
+  }
+
+  if (builderPhase === "thumbs-up") {
+    builderRoot.position.y = Math.abs(Math.sin((now - thumbsUpStartedAt) / 1000 * 3)) * 0.02;
+    if (now - thumbsUpStartedAt >= thumbsUpDuration) {
+      builderPhase = "hidden";
+      builderRoot.visible = false;
+      builderArms[1].rotation.set(0, 0, 0);
+      builderThumb.visible = false;
+      builderToolParts.forEach((part) => {
+        part.visible = true;
+      });
+    }
   }
 }
 

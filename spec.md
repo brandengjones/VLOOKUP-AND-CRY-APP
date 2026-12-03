@@ -23,7 +23,7 @@ Players who want a casual, single-player arcade target-range game.
 
 ## Outputs
 
-- A real-time 3D first-person covered range, stylized loadout aligned toward the crosshair, distinct traveling bullet, rocket, and grenade models, material-specific particles and accumulating impact marks, launcher blasts, hit/miss feedback, a brief upward camera recoil that settles after each shot, shot count, and target durability. A small worker wearing a hard hat, high-visibility vest, eye protection, gloves, and boots rapidly assembles each target before it is ready to shoot. At zero GP, targets break into material-specific debris and can be restored by reset or target selection.
+- A real-time 3D first-person covered range, stylized loadout aligned toward the crosshair, distinct traveling bullet, rocket, and grenade models, material-specific particles and accumulating impact marks, launcher blasts, hit/miss feedback, a brief upward camera recoil that settles after each shot, shot count, and target durability. A small worker wearing a hard hat, high-visibility vest, eye protection, gloves, and boots rapidly assembles each target, then walks toward the player and gives a thumbs-up. At zero GP, targets break into material-specific debris and can be restored by reset or target selection.
 - Every displayed durability and damage value is labeled in game points (GP); shot counts are labeled in shots.
 
 ## Screens
@@ -59,7 +59,7 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 - Confirm miss feedback, shot count, reset, target cycling, device cycling, pointer-lock or drag-to-aim controls, and fallback instructions work.
 - Confirm W, A, S, and D move the player, R reloads, and E resets the target.
 - Confirm the target breaks apart at zero GP and can be restored by reset or target selection.
-- Confirm the PPE-equipped worker rapidly builds each selected or reset target before firing is enabled.
+- Confirm the PPE-equipped worker rapidly builds each selected or reset target, walks to the player-side lane, gives a thumbs-up, and does not block the crosshair.
 - Confirm the game-only disclaimer is visible and all displayed numeric game values include their units.
 
 ## Team workflow
