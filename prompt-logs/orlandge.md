@@ -32,3 +32,17 @@
 
 **Summary of response:** Pulled from GitHub; the main branch was already up to date. Preserved the existing local edit in another contributor's prompt log.
 **Files changed:** prompt-logs/orlandge.md
+
+## 2026-12-03 14:29 (local time)
+**Prompt:**
+> You have not yet marked the task as complete using the task_complete tool. If you were planning changes the user asked for, stop planning and start implementing. You aren't done until you have fully completed the task.
+>
+> IMPORTANT: Do NOT call task_complete if:
+> - You have open questions or ambiguities - make good decisions and keep working
+> - You encountered an error - try to resolve it or find an alternative approach
+> - There are remaining steps - complete them first
+>
+> If the user asked only for a review, analysis or recommendation and you have already delivered it, the task is complete: call task_complete now.
+
+**Summary of response:** Confirmed the pull task was complete, logged this reminder, and pushed the prompt-log entry.
+**Files changed:** prompt-logs/orlandge.md
