@@ -10,10 +10,10 @@ const targets = [
 ];
 
 const devices = [
-  { id: "ar15", name: "AR-15 inspired", damage: 14, energy: 140, color: 0xc4cbd0, speed: 36, interval: 250, capacity: 12, reload: 1800 },
-  { id: "m16", name: "M16 inspired", damage: 18, energy: 180, color: 0x41e4d1, speed: 40, interval: 180, capacity: 16, reload: 2000 },
-  { id: "rocket", name: "Rocket launcher", damage: 55, energy: 550, color: 0xff8a49, speed: 12, interval: 1100, capacity: 1, reload: 2400, explosive: true },
-  { id: "grenade", name: "Grenade launcher", damage: 38, energy: 380, color: 0xffc15c, speed: 15, interval: 650, capacity: 4, reload: 2200, explosive: true },
+  { id: "ar15", name: "AR-15 inspired", damage: 14, energy: 140, speed: 45, interval: 250, capacity: 12, reload: 1800 },
+  { id: "m16", name: "M16 inspired", damage: 18, energy: 180, speed: 50, interval: 180, capacity: 16, reload: 2000 },
+  { id: "rocket", name: "Rocket launcher", damage: 55, energy: 550, speed: 16, interval: 1100, capacity: 1, reload: 2400, explosive: true },
+  { id: "grenade", name: "Grenade launcher", damage: 38, energy: 380, speed: 20, interval: 650, capacity: 4, reload: 2200, explosive: true },
 ];
 
 const canvas = document.querySelector("#range-canvas");
@@ -60,7 +60,6 @@ scene.add(targetFrame);
 
 const loadoutRoot = new THREE.Group();
 loadoutRoot.position.set(0.5, -0.32, -1.45);
-loadoutRoot.rotation.set(-0.05, 0.55, 0.04);
 loadoutRoot.scale.setScalar(0.72);
 camera.add(loadoutRoot);
 
@@ -288,6 +287,11 @@ function createRange() {
   addBox(scene, [0.35, 5, 28], [7.3, 2.45, -8], wallMaterial);
 
   const frameMaterial = new THREE.MeshStandardMaterial({ color: "#777f82", roughness: 0.7 });
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: "#626d73", roughness: 0.9 });
+  addBox(scene, [14.9, 0.22, 28], [0, 5.05, -8], roofMaterial);
+  for (const z of [-20, -14, -8, -2, 4]) {
+    addBox(scene, [14.6, 0.18, 0.2], [0, 4.86, z], frameMaterial);
+  }
   addBox(targetFrame, [0.16, 3.2, 0.18], [-1.86, 1.58, 0.28], frameMaterial);
   addBox(targetFrame, [0.16, 3.2, 0.18], [1.86, 1.58, 0.28], frameMaterial);
   addBox(targetFrame, [3.88, 0.16, 0.18], [0, 3.1, 0.28], frameMaterial);
@@ -353,6 +357,9 @@ function setDistance() {
   targetRoot.position.z = targetZ;
   targetFrame.position.z = targetZ;
   targetRoot.updateMatrixWorld(true);
+  const aimPoint = new THREE.Vector3(0, 0, -feet / 3.28084);
+  const aimDirection = aimPoint.sub(loadoutRoot.position).normalize();
+  loadoutRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), aimDirection);
   distanceOutput.textContent = `${feet} ft`;
   distanceInput.setAttribute("aria-valuetext", `${feet} feet`);
 }
@@ -468,6 +475,43 @@ function reload() {
   updateReadout();
 }
 
+function createProjectile(device) {
+  const projectile = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({
+    color: device.id === "rocket" ? 0x58625c : device.id === "grenade" ? 0x586047 : 0xb39259,
+    roughness: 0.52,
+    metalness: 0.42,
+  });
+  const detail = new THREE.MeshStandardMaterial({ color: 0x343b3c, roughness: 0.65, metalness: 0.25 });
+  const addPart = (geometry, material, position, rotation = [0, 0, 0]) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(...position);
+    part.rotation.set(...rotation);
+    projectile.add(part);
+  };
+  if (device.id === "rocket") {
+    addPart(new THREE.CylinderGeometry(0.11, 0.11, 0.44, 12), body, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.11, 0.21, 12), detail, [0, 0, -0.325], [-Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.045, 12), detail, [0, 0, 0.2], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 4; i += 1) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.15), detail);
+      fin.position.set(Math.cos(i * Math.PI / 2) * 0.13, Math.sin(i * Math.PI / 2) * 0.13, 0.14);
+      fin.rotation.z = i * Math.PI / 2;
+      projectile.add(fin);
+    }
+  } else if (device.id === "grenade") {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), body);
+    shell.scale.z = 1.45;
+    projectile.add(shell);
+    addPart(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), detail, [0, 0, 0.13], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12), detail, [0, 0, -0.16], [Math.PI / 2, 0, 0]);
+  } else {
+    addPart(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), body, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.04, 0.09, 10), detail, [0, 0, -0.125], [-Math.PI / 2, 0, 0]);
+  }
+  return projectile;
+}
+
 function fire() {
   const now = performance.now();
   const device = devices[deviceIndex];
@@ -482,15 +526,14 @@ function fire() {
   camera.updateMatrixWorld();
   const origin = camera.getWorldPosition(new THREE.Vector3());
   const direction = camera.getWorldDirection(new THREE.Vector3());
-  const mesh = new THREE.Mesh(
-    device.id === "rocket" ? new THREE.ConeGeometry(0.1, 0.42, 10)
-      : new THREE.SphereGeometry(device.id === "grenade" ? 0.11 : 0.035, 10, 8),
-    new THREE.MeshBasicMaterial({ color: device.color }),
-  );
-  if (device.id === "rocket") mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-  mesh.position.copy(origin).addScaledVector(direction, 0.7);
+  const mesh = createProjectile(device);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
+  const position = origin.clone().addScaledVector(direction, 0.7);
+  const muzzle = loadoutRoot.localToWorld(new THREE.Vector3(0, device.id === "rocket" ? 0.08 : 0.02, device.id === "grenade" ? -1.02 : -1.3));
+  const visualOffset = muzzle.sub(position);
+  mesh.position.copy(position).add(visualOffset);
   scene.add(mesh);
-  projectiles.push({ mesh, direction, device, distance: 0, generation });
+  projectiles.push({ mesh, position, visualOffset, direction, device, distance: 0, generation });
   impactOutput.textContent = "Projectile in flight";
   statusMessage.textContent = "Projectile in flight.";
   updateReadout();
@@ -506,13 +549,13 @@ function updateSimulation(delta) {
   for (let i = projectiles.length - 1; i >= 0; i -= 1) {
     const projectile = projectiles[i];
     const step = projectile.device.speed * delta;
-    raycaster.set(projectile.mesh.position, projectile.direction);
+    raycaster.set(projectile.position, projectile.direction);
     raycaster.far = step;
     const hit = projectile.generation === generation && durability > 0
       ? raycaster.intersectObjects(targetMeshes, false)[0] : null;
     projectile.distance += step;
     if (hit || projectile.distance >= 28) {
-      const point = hit ? hit.point : projectile.mesh.position.clone().addScaledVector(projectile.direction, step);
+      const point = hit ? hit.point : projectile.position.clone().addScaledVector(projectile.direction, step);
       if (projectile.device.explosive || hit) spawnEffects(point, targets[targetIndex].id, false, projectile.device.explosive);
       if (hit && durability > 0) {
         durability = Math.max(0, durability - projectile.device.damage);
@@ -527,12 +570,17 @@ function updateSimulation(delta) {
         statusMessage.textContent = "Miss. Aim at the target and fire again.";
       }
       scene.remove(projectile.mesh);
-      projectile.mesh.geometry.dispose();
-      projectile.mesh.material.dispose();
+      const materials = new Set();
+      projectile.mesh.traverse((part) => {
+        if (part.geometry) part.geometry.dispose();
+        if (part.material) materials.add(part.material);
+      });
+      materials.forEach((material) => material.dispose());
       projectiles.splice(i, 1);
       updateReadout();
     } else {
-      projectile.mesh.position.addScaledVector(projectile.direction, step);
+      projectile.position.addScaledVector(projectile.direction, step);
+      projectile.mesh.position.copy(projectile.position).addScaledVector(projectile.visualOffset, Math.max(0, 1 - projectile.distance / 5));
     }
   }
   for (let i = effects.length - 1; i >= 0; i -= 1) {

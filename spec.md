@@ -23,7 +23,7 @@ Players who want a casual, single-player arcade target-range game.
 
 ## Outputs
 
-- A real-time 3D first-person range view, detailed arcade environment, stylized loadout, traveling projectiles, material-specific particles and accumulating impact marks, launcher blasts, crosshair, hit/miss feedback, shot count, and target durability. A disabled target remains visible until reset.
+- A real-time 3D first-person covered range, stylized loadout aligned toward the crosshair, distinct traveling bullet, rocket, and grenade models, material-specific particles and accumulating impact marks, launcher blasts, hit/miss feedback, shot count, and target durability. A disabled target remains visible until reset.
 - Every displayed durability and damage value is labeled in game points (GP); shot counts are labeled in shots.
 
 ## Screens
@@ -52,6 +52,7 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 - Confirm each target choice visibly updates the selected target and resets its game-point durability.
 - Confirm each device displays its fictional game-point damage and energy and can damage a target only after a projectile hits it.
 - Confirm projectiles travel, launcher blasts appear, material particles differ, and reloading restores ammunition.
+- Confirm each loadout points toward the crosshair and each projectile type travels visibly from its muzzle; confirm the range roof renders.
 - Confirm target distance changes from 20 ft to 75 ft, preserves damage, and all loadouts can hit at both extremes.
 - Confirm repeated hits produce increasingly visible damage, resetting or changing targets clears marks, and the foreground loadout does not clip into the table.
 - Confirm miss feedback, shot count, reset, target cycling, device cycling, pointer-lock or drag-to-aim controls, and fallback instructions work.

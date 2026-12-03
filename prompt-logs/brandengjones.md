@@ -94,3 +94,10 @@
 
 **Summary of response:** Lowered the table, refined the enlarged stylized loadout models, switched yellow accents to grey, added adjustable target distance, and made material-specific impact damage accumulate.
 **Files changed:** README.md, index.html, styles.css, spec.md, src/game.js, prompt-logs/brandengjones.md
+
+## 2026-12-03 13:42 (local time)
+**Prompt:**
+> update the angle of the gun so it is pointed in the direction of where it is being shot. As of right now the angle is awkward. Also make them look like real bullets, rockets, grenades, etc and travel a bit faster. Add a roof to the shooting range
+
+**Summary of response:** Aligned the loadouts with the crosshair, added distinct projectile models and faster fictional travel, and covered the range with a roof.
+**Files changed:** README.md, spec.md, src/game.js, prompt-logs/brandengjones.md
