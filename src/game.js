@@ -10,15 +10,18 @@ const targets = [
 ];
 
 const devices = [
-  { id: "spark", name: "Trail Carbine", damage: 14, color: 0xffd447 },
-  { id: "arc", name: "Echo Burst Blaster", damage: 22, color: 0x41e4d1 },
-  { id: "nova", name: "Meteor Launcher", damage: 36, color: 0xff6d8d },
+  { id: "ar15", name: "AR-15 inspired", damage: 14, energy: 140, color: 0xffd447, speed: 36, interval: 250, capacity: 12, reload: 1800 },
+  { id: "m16", name: "M16 inspired", damage: 18, energy: 180, color: 0x41e4d1, speed: 40, interval: 180, capacity: 16, reload: 2000 },
+  { id: "rocket", name: "Rocket launcher", damage: 55, energy: 550, color: 0xff8a49, speed: 12, interval: 1100, capacity: 1, reload: 2400, explosive: true },
+  { id: "grenade", name: "Grenade launcher", damage: 38, energy: 380, color: 0xffc15c, speed: 15, interval: 650, capacity: 4, reload: 2200, explosive: true },
 ];
 
 const canvas = document.querySelector("#range-canvas");
 const targetSelect = document.querySelector("#target-select");
 const deviceSelect = document.querySelector("#device-select");
 const damageOutput = document.querySelector("#device-damage");
+const energyOutput = document.querySelector("#device-energy");
+const ammoOutput = document.querySelector("#ammo-status");
 const targetTitle = document.querySelector("#scene-target-name");
 const targetReadout = document.querySelector("#readout-target");
 const durabilityOutput = document.querySelector("#durability-value");
@@ -65,7 +68,12 @@ let shots = 0;
 let yaw = 0;
 let pitch = 0;
 let lastShotAt = 0;
-let impactTimers = [];
+let ammo = devices[0].capacity;
+let reloadUntil = 0;
+let generation = 0;
+const projectiles = [];
+const effects = [];
+const clock = new THREE.Clock();
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -192,7 +200,7 @@ function buildLoadoutModel() {
   loadoutRoot.clear();
 
   const device = devices[deviceIndex];
-  const shell = new THREE.MeshStandardMaterial({ color: 0x315783, roughness: 0.32 });
+  const shell = new THREE.MeshStandardMaterial({ color: device.id === "grenade" ? 0x8b795f : 0x343b3c, roughness: 0.65 });
   const accent = new THREE.MeshStandardMaterial({
     color: device.color,
     emissive: device.color,
@@ -207,24 +215,23 @@ function buildLoadoutModel() {
     loadoutRoot.add(part);
   };
 
-  addPart(new THREE.BoxGeometry(0.42, 0.22, 0.54), shell, [0, 0, 0]);
-  addPart(new THREE.BoxGeometry(0.3, 0.08, 0.24), accent, [0, 0.15, 0.02]);
-  addPart(new THREE.BoxGeometry(0.16, 0.27, 0.15), dark, [0.02, -0.2, 0.12], [0.12, 0, -0.08]);
-  addPart(
-    new THREE.CylinderGeometry(0.1, 0.13, 0.22, 10),
-    shell,
-    [0, 0.02, -0.35],
-    [Math.PI / 2, 0, 0],
-  );
-  addPart(
-    new THREE.TorusGeometry(0.105, 0.025, 8, 16),
-    accent,
-    [0, 0.02, -0.47],
-    [Math.PI / 2, 0, 0],
-  );
-
-  const coreSize = device.id === "nova" ? 0.13 : 0.075;
-  addPart(new THREE.SphereGeometry(coreSize, 12, 8), accent, [0, 0.02, -0.47]);
+  addPart(new THREE.BoxGeometry(0.28, 0.23, 0.7), shell, [0, 0, 0]);
+  addPart(new THREE.BoxGeometry(0.16, 0.29, 0.16), dark, [0, -0.22, 0.2], [0.18, 0, 0]);
+  addPart(new THREE.BoxGeometry(0.22, 0.16, 0.48), shell, [0, 0.02, 0.5]);
+  if (device.id === "rocket") {
+    addPart(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 12), shell, [0, 0.08, -0.3], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.ConeGeometry(0.17, 0.38, 12), dark, [0, 0.08, -1.12], [-Math.PI / 2, 0, 0]);
+  } else if (device.id === "grenade") {
+    addPart(new THREE.CylinderGeometry(0.25, 0.25, 0.3, 12), shell, [0, -0.12, -0.2], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.75, 12), dark, [0, 0.04, -0.64], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.15, 0.12, 0.22), dark, [0, 0.23, -0.12]);
+  } else {
+    addPart(new THREE.BoxGeometry(0.18, 0.22, 0.16), dark, [0, -0.2, -0.08], [-0.16, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.2, 0.16, 0.67), shell, [0, 0.02, -0.62]);
+    addPart(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), dark, [0, 0.02, -1.14], [Math.PI / 2, 0, 0]);
+    addPart(new THREE.BoxGeometry(0.12, 0.1, device.id === "m16" ? 0.36 : 0.22), dark, [0, 0.17, 0]);
+  }
+  addPart(new THREE.BoxGeometry(0.08, 0.03, 0.2), accent, [0, 0.13, 0.12]);
 }
 
 function createRange() {
@@ -272,6 +279,24 @@ function createRange() {
   );
   backWall.position.set(0, 4, -23);
   scene.add(backWall);
+
+  const lane = new THREE.MeshStandardMaterial({ color: "#465960", roughness: 0.9 });
+  const trim = new THREE.MeshStandardMaterial({ color: "#e5bf54", roughness: 0.8 });
+  addBox(scene, [10, 0.08, 25], [0, 0.01, -6], lane);
+  for (const x of [-4.6, -2.3, 2.3, 4.6]) {
+    addBox(scene, [0.06, 0.02, 24], [x, 0.07, -6], trim);
+    addBox(scene, [0.09, 2.8, 4], [x, 1.4, 4], wallMaterial);
+  }
+  for (const z of [-3, -9, -15]) {
+    addBox(scene, [9.4, 0.025, 0.08], [0, 0.07, z], trim);
+  }
+  addBox(scene, [10, 0.18, 1.1], [0, 0.95, 4.7], frameMaterial);
+  addBox(scene, [10, 0.15, 0.3], [0, 4.4, -4], frameMaterial);
+  for (const x of [-5, 5]) {
+    for (const z of [-16, -10, -4, 2]) {
+      addBox(scene, [0.22, 4.7, 0.22], [x, 2.35, z], frameMaterial);
+    }
+  }
 }
 
 function updateReadout() {
@@ -280,6 +305,8 @@ function updateReadout() {
   targetTitle.textContent = target.name;
   targetReadout.textContent = target.name;
   damageOutput.textContent = `${device.damage} GP`;
+  energyOutput.textContent = `${device.energy} J fictional energy`;
+  ammoOutput.textContent = reloadUntil ? "Reloading..." : `${ammo} / ${device.capacity} rounds`;
   durabilityOutput.textContent = `${durability} GP`;
   shotOutput.textContent = `${shots} ${shots === 1 ? "shot" : "shots"}`;
   const ratio = Math.max(0, Math.min(1, durability / target.durability));
@@ -291,6 +318,7 @@ function updateReadout() {
 }
 
 function setTarget(index) {
+  generation += 1;
   targetIndex = (index + targets.length) % targets.length;
   targetSelect.value = targets[targetIndex].id;
   durability = targets[targetIndex].durability;
@@ -302,6 +330,9 @@ function setTarget(index) {
 function setDevice(index) {
   deviceIndex = (index + devices.length) % devices.length;
   deviceSelect.value = devices[deviceIndex].id;
+  ammo = devices[deviceIndex].capacity;
+  reloadUntil = 0;
+  lastShotAt = 0;
   updateReadout();
   buildLoadoutModel();
   statusMessage.textContent = `${devices[deviceIndex].name} selected. Damage is a fictional game value.`;
@@ -316,6 +347,7 @@ function clearImpacts() {
 }
 
 function resetTarget() {
+  generation += 1;
   durability = targets[targetIndex].durability;
   targetRoot.visible = true;
   clearImpacts();
@@ -336,48 +368,117 @@ function addImpactMark(hit, color) {
   targetRoot.add(mark);
 }
 
-function showTracer(origin, end, color) {
-  const geometry = new THREE.BufferGeometry().setFromPoints([origin, end]);
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.86 });
-  const tracer = new THREE.Line(geometry, material);
-  scene.add(tracer);
-  const timer = window.setTimeout(() => {
-    scene.remove(tracer);
-    geometry.dispose();
-    material.dispose();
-    impactTimers = impactTimers.filter((item) => item !== timer);
-  }, 110);
-  impactTimers.push(timer);
+function spawnEffects(point, materialId, destroyed, explosive) {
+  const wood = ["plywood", "two-by-four", "two-by-six"].includes(materialId);
+  const color = explosive ? 0xffa43b : materialId === "steel" ? 0xffe07a : wood ? 0xc28b52 : 0xaaa49a;
+  const count = destroyed ? 24 : explosive ? 18 : 8;
+  for (let i = 0; i < count; i += 1) {
+    const size = destroyed ? 0.12 : 0.06;
+    const geometry = wood
+      ? new THREE.BoxGeometry(size * 2.5, size * 0.3, size * 0.5)
+      : new THREE.BoxGeometry(size, size * (materialId === "steel" ? 0.2 : 0.8), size);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true }));
+    mesh.position.copy(point);
+    scene.add(mesh);
+    effects.push({ mesh, velocity: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3), age: 0, life: destroyed ? 1.4 : 0.7 });
+  }
+  if (explosive) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa02e, transparent: true, opacity: 0.6 }));
+    mesh.position.copy(point);
+    scene.add(mesh);
+    effects.push({ mesh, velocity: new THREE.Vector3(), age: 0, life: 0.4, blast: true });
+  }
+}
+
+function reload() {
+  if (reloadUntil || ammo === devices[deviceIndex].capacity) return;
+  reloadUntil = performance.now() + devices[deviceIndex].reload;
+  statusMessage.textContent = "Reloading...";
+  updateReadout();
 }
 
 function fire() {
   const now = performance.now();
-  if (now - lastShotAt < 170) return;
+  const device = devices[deviceIndex];
+  if (reloadUntil || now - lastShotAt < device.interval) return;
+  if (ammo === 0) {
+    statusMessage.textContent = "Empty. Press F or select Reload.";
+    return;
+  }
   lastShotAt = now;
+  ammo -= 1;
   shots += 1;
-
   camera.updateMatrixWorld();
   const origin = camera.getWorldPosition(new THREE.Vector3());
   const direction = camera.getWorldDirection(new THREE.Vector3());
-  raycaster.set(origin, direction);
-  const hits = targetRoot.visible ? raycaster.intersectObjects(targetMeshes, false) : [];
-  const hit = hits[0];
-  const end = hit ? hit.point : origin.clone().add(direction.multiplyScalar(18));
-  showTracer(origin, end, devices[deviceIndex].color);
-
-  if (hit && durability > 0) {
-    durability = Math.max(0, durability - devices[deviceIndex].damage);
-    addImpactMark(hit, devices[deviceIndex].color);
-    impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${devices[deviceIndex].damage} GP`;
-    statusMessage.textContent = durability === 0
-      ? "Target disabled. Reset it or choose another target."
-      : `Hit confirmed. ${devices[deviceIndex].damage} fictional GP removed.`;
-    if (durability === 0) targetRoot.visible = false;
-  } else {
-    impactOutput.textContent = "Miss";
-    statusMessage.textContent = "Miss. Aim at the target and fire again.";
-  }
+  const mesh = new THREE.Mesh(
+    device.id === "rocket" ? new THREE.ConeGeometry(0.1, 0.42, 10)
+      : new THREE.SphereGeometry(device.id === "grenade" ? 0.11 : 0.035, 10, 8),
+    new THREE.MeshBasicMaterial({ color: device.color }),
+  );
+  if (device.id === "rocket") mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+  mesh.position.copy(origin).addScaledVector(direction, 0.7);
+  scene.add(mesh);
+  projectiles.push({ mesh, direction, device, distance: 0, generation });
+  impactOutput.textContent = "Projectile in flight";
+  statusMessage.textContent = "Projectile in flight.";
   updateReadout();
+}
+
+function updateSimulation(delta) {
+  if (reloadUntil && performance.now() >= reloadUntil) {
+    ammo = devices[deviceIndex].capacity;
+    reloadUntil = 0;
+    statusMessage.textContent = "Reload complete.";
+    updateReadout();
+  }
+  for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+    const projectile = projectiles[i];
+    const step = projectile.device.speed * delta;
+    raycaster.set(projectile.mesh.position, projectile.direction);
+    raycaster.far = step;
+    const hit = projectile.generation === generation && targetRoot.visible
+      ? raycaster.intersectObjects(targetMeshes, false)[0] : null;
+    projectile.distance += step;
+    if (hit || projectile.distance >= 28) {
+      const point = hit ? hit.point : projectile.mesh.position.clone().addScaledVector(projectile.direction, step);
+      if (projectile.device.explosive || hit) spawnEffects(point, targets[targetIndex].id, false, projectile.device.explosive);
+      if (hit && durability > 0) {
+        durability = Math.max(0, durability - projectile.device.damage);
+        addImpactMark(hit, projectile.device.color);
+        impactOutput.textContent = durability === 0 ? "Target disabled" : `Hit — ${projectile.device.damage} GP`;
+        statusMessage.textContent = durability === 0 ? "Target disabled. Reset it or choose another target." : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
+        if (durability === 0) {
+          spawnEffects(point, targets[targetIndex].id, true, false);
+          targetRoot.visible = false;
+        }
+      } else {
+        impactOutput.textContent = "Miss";
+        statusMessage.textContent = "Miss. Aim at the target and fire again.";
+      }
+      scene.remove(projectile.mesh);
+      projectile.mesh.geometry.dispose();
+      projectile.mesh.material.dispose();
+      projectiles.splice(i, 1);
+      updateReadout();
+    } else {
+      projectile.mesh.position.addScaledVector(projectile.direction, step);
+    }
+  }
+  for (let i = effects.length - 1; i >= 0; i -= 1) {
+    const effect = effects[i];
+    effect.age += delta;
+    effect.mesh.position.addScaledVector(effect.velocity, delta);
+    if (!effect.blast) effect.velocity.y -= 5 * delta;
+    else effect.mesh.scale.setScalar(1 + effect.age * 3);
+    effect.mesh.material.opacity = Math.max(0, 1 - effect.age / effect.life);
+    if (effect.age >= effect.life) {
+      scene.remove(effect.mesh);
+      effect.mesh.geometry.dispose();
+      effect.mesh.material.dispose();
+      effects.splice(i, 1);
+    }
+  }
 }
 
 function resize() {
@@ -390,6 +491,7 @@ function resize() {
 }
 
 function render() {
+  updateSimulation(Math.min(clock.getDelta(), 0.05));
   renderer.render(scene, camera);
   window.requestAnimationFrame(render);
 }
@@ -431,6 +533,7 @@ deviceSelect.addEventListener("change", () => {
   setDevice(nextIndex);
 });
 document.querySelector("#fire-button").addEventListener("click", fire);
+document.querySelector("#reload-button").addEventListener("click", reload);
 document.querySelector("#reset-button").addEventListener("click", resetTarget);
 enterRangeButton.addEventListener("click", enterRange);
 
@@ -504,6 +607,8 @@ document.addEventListener("keydown", (event) => {
     fire();
   } else if (event.key.toLowerCase() === "r") {
     resetTarget();
+  } else if (event.key.toLowerCase() === "f") {
+    reload();
   } else if (event.key.toLowerCase() === "t") {
     setTarget(targetIndex + 1);
   } else if (event.key.toLowerCase() === "q") {

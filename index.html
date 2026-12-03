@@ -49,27 +49,31 @@
             <option value="steel">Steel panel</option>
           </select>
 
-          <label class="field-label" for="device-select">Arcade loadout</label>
+          <label class="field-label" for="device-select">Range loadout</label>
           <select id="device-select">
-            <option value="spark">Trail Carbine</option>
-            <option value="arc">Echo Burst Blaster</option>
-            <option value="nova">Meteor Launcher</option>
+            <option value="ar15">AR-15 inspired</option>
+            <option value="m16">M16 inspired</option>
+            <option value="rocket">Rocket launcher</option>
+            <option value="grenade">Grenade launcher</option>
           </select>
 
           <div class="stat-card">
             <span class="stat-label">Arcade power per hit</span>
             <strong id="device-damage">14 GP</strong>
             <span class="stat-note">Fictional arcade points</span>
+            <span id="device-energy" class="stat-note"></span>
+            <span id="ammo-status" class="stat-note"></span>
           </div>
 
           <div class="button-stack">
             <button id="enter-range" class="button button-secondary" type="button">Enter range</button>
             <button id="fire-button" class="button button-primary" type="button">Fire</button>
+            <button id="reload-button" class="button button-secondary" type="button">Reload</button>
             <button id="reset-button" class="button button-quiet" type="button">Reset target</button>
           </div>
 
           <p class="disclaimer">
-            Original arcade game, not affiliated with Fortnite. Gear and values are fictional and do not represent real firearms or material testing.
+            Game-only projectile energy, timing, damage, and material effects are fictional. Do not use this game to assess real weapons or materials.
           </p>
         </aside>
 
@@ -130,6 +134,7 @@
             <span class="eyebrow">CONTROLS</span>
             <p><kbd>Mouse</kbd> Drag to aim or move while captured</p>
             <p><kbd>Space</kbd> Fire</p>
+            <p><kbd>F</kbd> Reload</p>
             <p><kbd>R</kbd> Reset target</p>
             <p><kbd>T</kbd> Change target</p>
             <p><kbd>Q</kbd> Change device</p>

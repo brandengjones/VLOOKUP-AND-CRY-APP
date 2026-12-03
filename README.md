@@ -1,6 +1,6 @@
 # Dropzone Dash
 
-An original, colorful first-person arcade range with a broad battle-royale feel. Its chunky loadout props, game-point durability, and impact responses are invented for gameplay, not Fortnite assets or representations of real firearms or material performance.
+An original, colorful first-person arcade range. The rifle-inspired props, launchers, projectiles, and material effects are stylized for gameplay, not representations of real firearm or material performance.
 
 ## Run locally
 
@@ -14,9 +14,9 @@ Open `http://localhost:8000`. The page loads Three.js from a pinned CDN, so an i
 
 ## Controls
 
-- Select a target and fictional arcade loadout in the side panel.
+- Select a target and range loadout in the side panel.
 - Choose **Enter range** to capture the mouse, or drag within the scene to aim if mouse capture is unavailable.
 - Click or press **Space** to fire; use **Escape** to release the mouse.
-- Press **R** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
+- Press **F** to reload, **R** to reset the target, **T** to cycle targets, and **Q** to cycle devices.
 
-All target durability and loadout power values are fictional game points (GP). The game does not model real firearms, ammunition, or material performance.
+Projectiles travel visibly before impact; launchers create a cosmetic blast on impact or at the end of their travel. Wood splinters, masonry sheds chunks, and steel throws sparks. Each loadout has fictional ammunition, timing, damage in game points (GP), and an arbitrary energy display in joules (J). These values are not real-world measurements or predictions and must not be used to assess weapons or materials.

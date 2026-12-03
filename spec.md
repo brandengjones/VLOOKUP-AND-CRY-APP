@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Create a browser-based, first-person arcade range with an original, colorful battle-royale-inspired presentation, fictional equipment, and non-predictive target responses.
+Create a browser-based, first-person arcade range with stylized rifle-inspired equipment, visible projectiles, and non-predictive target responses.
 
 ## Users
 
@@ -11,18 +11,18 @@ Players who want a casual, single-player arcade target-range game.
 ## Inputs
 
 - Choose a target appearance: plywood, brick, concrete, 2x4 in. bundle, 2x6 in. bundle, or steel.
-- Choose a fictional arcade loadout archetype.
-- Aim with captured mouse-look or by dragging in the scene, fire with the mouse or Space, reset a target with R, cycle targets with T, and cycle devices with Q.
+- Choose an AR-15-inspired rifle, M16-inspired rifle, rocket launcher, or grenade launcher.
+- Aim with captured mouse-look or by dragging in the scene, fire with the mouse or Space, reload with F, reset a target with R, cycle targets with T, and cycle devices with Q.
 
 ## Calculations
 
-- Each fictional arcade device removes a fixed number of game points from the selected target when the crosshair hits it.
-- Target durability and device power are arbitrary game values. They do not model real materials, firearms, ammunition, trajectories, penetration, or structural strength.
+- Each projectile travels visibly before removing a fixed number of game points on a direct hit. Launcher blasts are cosmetic and do not damage nearby targets.
+- Target durability, device power, energy in joules, ammunition counts, projectile speed and timing are arbitrary game values. They do not model real materials, firearms, ammunition, trajectories, penetration, or structural strength.
 - A target is marked disabled when its game-point durability reaches zero.
 
 ## Outputs
 
-- A real-time 3D first-person range view, colorful arcade environment, stylized fictional loadout, crosshair, impact marks, hit/miss feedback, shot count, and target durability.
+- A real-time 3D first-person range view, detailed arcade environment, stylized loadout, traveling projectiles, material-specific particles, launcher blasts, crosshair, impact marks, hit/miss feedback, shot count, and target durability.
 - Every displayed durability and damage value is labeled in game points (GP); shot counts are labeled in shots.
 
 ## Screens
@@ -49,7 +49,8 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 
 - Serve the project locally and confirm the range renders without browser console errors.
 - Confirm each target choice visibly updates the selected target and resets its game-point durability.
-- Confirm each fictional device displays its game-point damage value and can damage a target only when the crosshair hits it.
+- Confirm each device displays its fictional game-point damage and energy and can damage a target only after a projectile hits it.
+- Confirm projectiles travel, launcher blasts appear, material particles differ, and reloading restores ammunition.
 - Confirm miss feedback, shot count, reset, target cycling, device cycling, pointer-lock or drag-to-aim controls, and fallback instructions work.
 - Confirm the target becomes disabled at zero GP and can be restored by reset or target selection.
 - Confirm the game-only disclaimer is visible and all displayed numeric game values include their units.
