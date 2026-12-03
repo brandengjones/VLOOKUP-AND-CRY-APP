@@ -88,3 +88,10 @@
 
 **Summary of response:** Refined the worker's gloved thumbs-up with a palm, curled fingers, and an extended thumb, and lengthened the pose so it is easier to see. Verified the render and worker build/fire flow in the browser with no page or console errors.
 **Files changed:** src/game.js, README.md, spec.md, prompt-logs/orlandge.md
+
+## 2026-12-03 14:58 (local time)
+**Prompt:**
+> add a portion to the spec.md section summarizing the contributions from each team member, branden, orland and baker
+
+**Summary of response:** Added a team-contributions section to the specification summarizing Branden's, Orland's, and Baker's work based on the recorded project history.
+**Files changed:** spec.md, prompt-logs/orlandge.md

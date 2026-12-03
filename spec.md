@@ -67,3 +67,9 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 - Keep changes focused and explain behavior changes in this specification.
 - Run the validation plan after changes to the game.
 - Use a feature branch and pull request for collaboration; pull the latest main branch before starting work.
+
+## Team contributions
+
+- **Branden:** Added material-specific projectile and impact effects, expanded the range visuals and adjustable distance, and refined loadout alignment and projectile visuals.
+- **Orland:** Established the arcade-style theme and fictional gameplay framing, integrated collaborator updates, and developed the PPE worker's rapid construction, walk-up, and thumbs-up animation.
+- **Baker:** Added smooth camera recoil and polished the range controls and visuals.
