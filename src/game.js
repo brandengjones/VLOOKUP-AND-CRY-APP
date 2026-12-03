@@ -57,6 +57,9 @@ targetRoot.position.set(0, 1.65, -9);
 scene.add(targetRoot);
 const targetFrame = new THREE.Group();
 scene.add(targetFrame);
+const builderRoot = new THREE.Group();
+builderRoot.visible = false;
+scene.add(builderRoot);
 
 const loadoutRoot = new THREE.Group();
 loadoutRoot.position.set(0.5, -0.32, -1.45);
@@ -80,10 +83,14 @@ let ammo = devices[0].capacity;
 let reloadUntil = 0;
 let reloadStartedAt = 0;
 let generation = 0;
+let buildStartedAt = 0;
+let buildUntil = 0;
+let builderArms = [];
 const projectiles = [];
 const effects = [];
 const movementKeys = new Set();
 const movementSpeed = 4;
+const buildDuration = 850;
 let dragPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -200,6 +207,7 @@ function buildTarget() {
     }
   }
   updateReadout();
+  startConstruction();
 }
 
 function buildLoadoutModel() {
@@ -340,6 +348,114 @@ function createRange() {
       addBox(scene, [0.22, 4.7, 0.22], [x, 2.35, z], frameMaterial);
     }
   }
+  createBuilder();
+}
+
+function createBuilder() {
+  const materials = {
+    pants: new THREE.MeshStandardMaterial({ color: "#35445b", roughness: 0.86 }),
+    vest: new THREE.MeshStandardMaterial({ color: "#c9ef43", roughness: 0.72 }),
+    reflective: new THREE.MeshStandardMaterial({ color: "#f5f5e8", roughness: 0.42, metalness: 0.12 }),
+    helmet: new THREE.MeshStandardMaterial({ color: "#ffd447", roughness: 0.58 }),
+    skin: new THREE.MeshStandardMaterial({ color: "#c98e67", roughness: 0.9 }),
+    gloves: new THREE.MeshStandardMaterial({ color: "#ddd2b0", roughness: 0.86 }),
+    boots: new THREE.MeshStandardMaterial({ color: "#30383b", roughness: 0.9 }),
+    tool: new THREE.MeshStandardMaterial({ color: "#8b6340", roughness: 0.82 }),
+    toolHead: new THREE.MeshStandardMaterial({ color: "#aeb7b8", roughness: 0.48, metalness: 0.28 }),
+    glasses: new THREE.MeshStandardMaterial({ color: "#87d7e8", roughness: 0.24, metalness: 0.18 }),
+  };
+  const addPart = (parent, geometry, material, position) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(...position);
+    part.castShadow = true;
+    parent.add(part);
+    return part;
+  };
+
+  builderRoot.scale.setScalar(0.58);
+  builderRoot.rotation.y = 1.1;
+  addPart(builderRoot, new THREE.BoxGeometry(0.42, 0.52, 0.28), materials.vest, [0, 0.98, 0]);
+  addPart(builderRoot, new THREE.BoxGeometry(0.48, 0.05, 0.3), materials.reflective, [0, 0.81, 0]);
+  addPart(builderRoot, new THREE.BoxGeometry(0.48, 0.05, 0.3), materials.reflective, [0, 1.13, 0]);
+  addPart(builderRoot, new THREE.SphereGeometry(0.16, 12, 8), materials.skin, [0, 1.42, 0]);
+  const helmet = addPart(
+    builderRoot,
+    new THREE.SphereGeometry(0.19, 12, 8),
+    materials.helmet,
+    [0, 1.59, 0],
+  );
+  helmet.scale.set(1.12, 0.52, 1.02);
+  addPart(builderRoot, new THREE.BoxGeometry(0.44, 0.035, 0.34), materials.helmet, [0, 1.54, 0]);
+  addPart(builderRoot, new THREE.BoxGeometry(0.31, 0.06, 0.04), materials.glasses, [0, 1.44, 0.15]);
+
+  for (const x of [-0.12, 0.12]) {
+    addPart(builderRoot, new THREE.BoxGeometry(0.17, 0.56, 0.18), materials.pants, [x, 0.47, 0]);
+    addPart(builderRoot, new THREE.BoxGeometry(0.22, 0.14, 0.3), materials.boots, [x, 0.12, 0.045]);
+  }
+
+  builderArms = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.25, 1.19, 0);
+    builderRoot.add(arm);
+    addPart(arm, new THREE.BoxGeometry(0.15, 0.35, 0.16), materials.vest, [0, -0.17, 0]);
+    addPart(arm, new THREE.BoxGeometry(0.13, 0.32, 0.13), materials.pants, [0, -0.48, 0.035]);
+    addPart(arm, new THREE.SphereGeometry(0.075, 8, 6), materials.gloves, [0, -0.67, 0.08]);
+    builderArms.push(arm);
+    if (side > 0) {
+      addPart(arm, new THREE.BoxGeometry(0.045, 0.38, 0.045), materials.tool, [0.09, -0.58, 0.1]);
+      addPart(arm, new THREE.BoxGeometry(0.2, 0.075, 0.08), materials.toolHead, [0.09, -0.39, 0.1]);
+    }
+  }
+}
+
+function startConstruction() {
+  buildStartedAt = performance.now();
+  buildUntil = buildStartedAt + buildDuration;
+  builderRoot.position.set(-2.25, 0, targetRoot.position.z + 0.7);
+  builderRoot.visible = true;
+  targetMeshes.forEach((mesh) => {
+    const height = mesh.geometry.parameters.height;
+    const restY = mesh.userData.buildRestY ?? mesh.position.y;
+    mesh.userData.buildRestY = restY;
+    mesh.scale.y = 0.025;
+    mesh.position.y = restY - (height * (1 - mesh.scale.y)) / 2;
+  });
+  rangeState.textContent = "BUILDING";
+  impactOutput.textContent = "Worker assembling target";
+  statusMessage.textContent = "A PPE-equipped worker is rapidly assembling the target.";
+}
+
+function updateConstruction(now) {
+  if (!buildUntil) return;
+
+  const elapsed = now - buildStartedAt;
+  const lastDelay = Math.min((targetMeshes.length - 1) * 0.1, buildDuration * 0.45);
+  targetMeshes.forEach((mesh, index) => {
+    const delay = Math.min(index * 0.1, lastDelay);
+    const progress = THREE.MathUtils.clamp((elapsed - delay) / (buildDuration - delay), 0, 1);
+    const eased = 1 - (1 - progress) ** 3;
+    mesh.scale.y = 0.025 + eased * 0.975;
+    mesh.position.y = mesh.userData.buildRestY
+      - (mesh.geometry.parameters.height * (1 - mesh.scale.y)) / 2;
+  });
+
+  const workTime = elapsed / 1000;
+  builderRoot.position.y = Math.abs(Math.sin(workTime * 34)) * 0.035;
+  builderArms[0].rotation.x = Math.sin(workTime * 28) * 0.72;
+  builderArms[1].rotation.x = Math.sin(workTime * 28 + Math.PI) * 0.95;
+
+  if (now >= buildUntil) {
+    targetMeshes.forEach((mesh) => {
+      mesh.scale.y = 1;
+      mesh.position.y = mesh.userData.buildRestY;
+    });
+    buildUntil = 0;
+    builderRoot.visible = false;
+    rangeState.textContent = document.pointerLockElement === canvas ? "AIMING" : "READY";
+    impactOutput.textContent = "Target ready";
+    statusMessage.textContent = "Target assembled. Ready to fire.";
+  }
 }
 
 function updateReadout() {
@@ -375,6 +491,7 @@ function setDistance() {
   const targetZ = camera.position.z - feet / 3.28084;
   targetRoot.position.z = targetZ;
   targetFrame.position.z = targetZ;
+  if (buildUntil) builderRoot.position.z = targetZ + 0.7;
   targetRoot.updateMatrixWorld(true);
   const aimPoint = new THREE.Vector3(0, 0, -feet / 3.28084);
   const aimDirection = aimPoint.sub(loadoutRoot.position).normalize();
@@ -409,8 +526,8 @@ function resetTarget() {
   targetRoot.visible = true;
   clearImpacts();
   impactOutput.textContent = "Target reset";
-  statusMessage.textContent = "Target restored to its fictional starting durability.";
   updateReadout();
+  startConstruction();
 }
 
 function addImpactMark(hit) {
@@ -584,6 +701,10 @@ function createProjectile(device) {
 function fire() {
   const now = performance.now();
   const device = devices[deviceIndex];
+  if (buildUntil) {
+    statusMessage.textContent = "The worker is finishing the target. Fire in a moment.";
+    return;
+  }
   if (reloadUntil || now - lastShotAt < device.interval) return;
   if (ammo === 0) {
     statusMessage.textContent = "Empty. Press R or select Reload.";
@@ -697,6 +818,7 @@ function render(now = performance.now()) {
   recoilPitch *= Math.exp(-9 * deltaTime);
   updateMovement(deltaTime);
   camera.rotation.set(pitch + recoilPitch, yaw, 0);
+  updateConstruction(now);
   updateSimulation(deltaTime);
   updateReloadAnimation(now);
   renderer.render(scene, camera);

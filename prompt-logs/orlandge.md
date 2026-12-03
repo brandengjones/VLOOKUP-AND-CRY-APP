@@ -67,3 +67,10 @@
 
 **Summary of response:** Confirmed completion of the GitHub-change integration and push.
 **Files changed:** none
+
+## 2026-12-03 14:43 (local time)
+**Prompt:**
+> Add a small construction worker to briefly builds the material before the user shoots the material. Make the construction worker work extrmely fast and give him PPE
+
+**Summary of response:** Added a small, PPE-equipped worker who rapidly assembles selected or reset targets, with shooting gated until assembly finishes. Updated the specification and README.
+**Files changed:** src/game.js, spec.md, README.md, prompt-logs/orlandge.md
