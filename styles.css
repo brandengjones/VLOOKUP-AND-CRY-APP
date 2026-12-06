@@ -404,6 +404,10 @@ select {
   pointer-events: none;
 }
 
+.disabled-banner[hidden] {
+  display: none;
+}
+
 .range-footer {
   min-height: 46px;
   border-top: 1px solid rgb(173 207 255 / 17%);
