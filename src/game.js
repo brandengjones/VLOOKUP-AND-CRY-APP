@@ -115,6 +115,8 @@ function addBox(parent, size, position, material, options = {}) {
   mesh.receiveShadow = true;
   if (options.target) {
     mesh.userData.isTarget = true;
+    mesh.userData.targetSize = { width: size[0], height: size[1], depth: size[2] };
+    mesh.userData.damageHoles = [];
     targetMeshes.push(mesh);
   }
   parent.add(mesh);
@@ -306,20 +308,15 @@ function createRange() {
   fillLight.position.set(4, 4, -5);
   scene.add(fillLight);
 
+  const floorTexture = createFloorTexture();
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 42),
-    new THREE.MeshStandardMaterial({ color: "#78bd8a", roughness: 0.88, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.94, metalness: 0.01 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, -0.04, -8);
   floor.receiveShadow = true;
   scene.add(floor);
-
-  const grid = new THREE.GridHelper(34, 34, "#c8f08b", "#8fd09c");
-  grid.position.set(0, 0.01, -8);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.34;
-  scene.add(grid);
 
   const wallMaterial = new THREE.MeshStandardMaterial({ color: "#5c8fc0", roughness: 0.82 });
   addBox(scene, [0.35, 5, 28], [-7.3, 2.45, -8], wallMaterial);
@@ -338,12 +335,21 @@ function createRange() {
 
   const backWall = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 8),
-    new THREE.MeshStandardMaterial({ color: "#a7e7fa", roughness: 1, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ map: createRangeBackdropTexture(), roughness: 1, side: THREE.DoubleSide }),
   );
   backWall.position.set(0, 4, -23);
   scene.add(backWall);
 
-  const lane = new THREE.MeshStandardMaterial({ color: "#465960", roughness: 0.9 });
+  const backstop = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 12),
+    new THREE.MeshStandardMaterial({ color: "#8a7560", roughness: 1 }),
+  );
+  backstop.scale.set(10, 0.7, 1.7);
+  backstop.position.set(0, 0.25, -21.5);
+  backstop.receiveShadow = true;
+  scene.add(backstop);
+
+  const lane = new THREE.MeshStandardMaterial({ color: "#535e60", roughness: 0.94 });
   const trim = new THREE.MeshStandardMaterial({ color: "#a1a8aa", roughness: 0.8 });
   addBox(scene, [10, 0.08, 25], [0, 0.01, -6], lane);
   for (const x of [-4.6, -2.3, 2.3, 4.6]) {
@@ -361,6 +367,109 @@ function createRange() {
     }
   }
   createBuilder();
+}
+
+function createFloorTexture() {
+  const surface = document.createElement("canvas");
+  surface.width = 512;
+  surface.height = 512;
+  const context = surface.getContext("2d");
+  context.fillStyle = "#707574";
+  context.fillRect(0, 0, surface.width, surface.height);
+
+  let seed = 193;
+  for (let index = 0; index < 900; index += 1) {
+    seed = (seed * 16807) % 2147483647;
+    const x = seed % 512;
+    seed = (seed * 16807) % 2147483647;
+    const y = seed % 512;
+    const shade = seed % 2 === 0 ? "rgb(232 233 225 / 9%)" : "rgb(28 34 35 / 11%)";
+    context.fillStyle = shade;
+    context.fillRect(x, y, 2 + (seed % 5), 2 + (seed % 5));
+  }
+
+  context.strokeStyle = "rgb(39 46 47 / 35%)";
+  context.lineWidth = 3;
+  for (const offset of [128, 256, 384]) {
+    context.beginPath();
+    context.moveTo(offset, 0);
+    context.lineTo(offset, 512);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(0, offset);
+    context.lineTo(512, offset);
+    context.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(surface);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createRangeBackdropTexture() {
+  const surface = document.createElement("canvas");
+  surface.width = 1024;
+  surface.height = 512;
+  const context = surface.getContext("2d");
+  const sky = context.createLinearGradient(0, 0, 0, 512);
+  sky.addColorStop(0, "#83c9e8");
+  sky.addColorStop(0.58, "#d0e3d5");
+  sky.addColorStop(1, "#b7ad88");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, 1024, 512);
+
+  context.fillStyle = "#9cae9c";
+  context.beginPath();
+  context.moveTo(0, 310);
+  context.lineTo(0, 245);
+  for (let x = 0; x <= 1024; x += 64) {
+    context.lineTo(x, 210 + Math.sin(x * 0.018) * 38 + Math.sin(x * 0.043) * 17);
+  }
+  context.lineTo(1024, 330);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#748b78";
+  context.beginPath();
+  context.moveTo(0, 345);
+  for (let x = 0; x <= 1024; x += 48) {
+    context.lineTo(x, 300 + Math.sin(x * 0.013 + 1.5) * 28 + Math.sin(x * 0.037) * 13);
+  }
+  context.lineTo(1024, 420);
+  context.lineTo(0, 420);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#526b5c";
+  for (let x = 12; x < 1024; x += 34) {
+    const baseY = 375 + Math.sin(x * 0.021) * 14;
+    const height = 40 + ((x * 17) % 34);
+    context.beginPath();
+    context.moveTo(x, baseY - height);
+    context.lineTo(x - 13, baseY - 5);
+    context.lineTo(x - 5, baseY - 8);
+    context.lineTo(x - 18, baseY + 9);
+    context.lineTo(x + 18, baseY + 9);
+    context.lineTo(x + 5, baseY - 8);
+    context.lineTo(x + 13, baseY - 5);
+    context.closePath();
+    context.fill();
+  }
+
+  context.fillStyle = "#927a5e";
+  context.fillRect(0, 414, 1024, 98);
+  context.fillStyle = "#a58b68";
+  context.beginPath();
+  context.moveTo(0, 414);
+  context.quadraticCurveTo(512, 385, 1024, 414);
+  context.lineTo(1024, 512);
+  context.lineTo(0, 512);
+  context.closePath();
+  context.fill();
+
+  const texture = new THREE.CanvasTexture(surface);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function createBuilder() {
@@ -599,7 +708,8 @@ function updateReadout() {
   meter.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
   meter.setAttribute("aria-valuetext", `${durability} game points remaining`);
   disabledBanner.hidden = durability > 0;
-  impactOutput.textContent = durability > 0 ? impactOutput.textContent : "Target destroyed";
+  disabledBanner.textContent = "TARGET WORN OUT";
+  impactOutput.textContent = durability > 0 ? impactOutput.textContent : "Target worn out";
 }
 
 function setTarget(index) {
@@ -644,6 +754,12 @@ function clearImpacts() {
     impact.material.map?.dispose();
     impact.material.dispose();
   }
+  for (const mesh of targetMeshes) {
+    const { width, height, depth } = mesh.userData.targetSize;
+    mesh.userData.damageHoles = [];
+    mesh.geometry.dispose();
+    mesh.geometry = new THREE.BoxGeometry(width, height, depth);
+  }
 }
 
 function resetTarget() {
@@ -656,7 +772,63 @@ function resetTarget() {
   startConstruction();
 }
 
-function addImpactMark(hit) {
+function addTargetHole(hit, explosive) {
+  const mesh = hit.object;
+  const { width, height, depth } = mesh.userData.targetSize;
+  const maxRadius = Math.min(width, height) * 0.4;
+  const impactRadius = Math.min(maxRadius, explosive ? 0.17 : 0.12);
+  const localHit = mesh.worldToLocal(hit.point.clone());
+  const holes = mesh.userData.damageHoles;
+  let hole = holes.find((existing) => Math.hypot(existing.x - localHit.x, existing.y - localHit.y) < existing.radius + impactRadius);
+
+  if (hole) {
+    hole.radius = Math.min(maxRadius, hole.radius + impactRadius * 0.38);
+    for (let index = holes.length - 1; index >= 0; index -= 1) {
+      const other = holes[index];
+      if (other === hole) continue;
+      const distance = Math.hypot(other.x - hole.x, other.y - hole.y);
+      if (distance < other.radius + hole.radius) {
+        hole.radius = Math.min(maxRadius, Math.max(hole.radius, distance + other.radius));
+        holes.splice(index, 1);
+      }
+    }
+  } else {
+    hole = { x: localHit.x, y: localHit.y, radius: impactRadius };
+    holes.push(hole);
+  }
+  hole.x = THREE.MathUtils.clamp(hole.x, -width / 2 + hole.radius, width / 2 - hole.radius);
+  hole.y = THREE.MathUtils.clamp(hole.y, -height / 2 + hole.radius, height / 2 - hole.radius);
+
+  const outline = new THREE.Shape();
+  outline.moveTo(-width / 2, -height / 2);
+  outline.lineTo(width / 2, -height / 2);
+  outline.lineTo(width / 2, height / 2);
+  outline.lineTo(-width / 2, height / 2);
+  outline.closePath();
+
+  for (const opening of holes) {
+    const path = new THREE.Path();
+    const segments = 16;
+    for (let index = 0; index < segments; index += 1) {
+      const angle = -(index / segments) * Math.PI * 2;
+      const roughness = 0.84 + ((index * 7) % 5) * 0.045;
+      const x = opening.x + Math.cos(angle) * opening.radius * roughness;
+      const y = opening.y + Math.sin(angle) * opening.radius * roughness;
+      if (index === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    }
+    path.closePath();
+    outline.holes.push(path);
+  }
+
+  const geometry = new THREE.ExtrudeGeometry(outline, { depth, bevelEnabled: false, curveSegments: 12 });
+  geometry.translate(0, 0, -depth / 2);
+  mesh.geometry.dispose();
+  mesh.geometry = geometry;
+  return hole.radius;
+}
+
+function addImpactMark(hit, holeRadius) {
   const target = targets[targetIndex];
   const wood = ["plywood", "two-by-four", "two-by-six"].includes(target.id);
   const surface = document.createElement("canvas");
@@ -664,35 +836,67 @@ function addImpactMark(hit) {
   surface.height = 256;
   const context = surface.getContext("2d");
   const metal = target.id === "steel";
-  context.fillStyle = metal ? "#465156" : wood ? "#55341f" : "#44413f";
+  const shardColors = wood
+    ? ["#d9ad75", "#ae7544", "#75502f", "#e7c894"]
+    : target.id === "brick"
+      ? ["#6e382e", "#c1775a", "#875042", "#d19a76"]
+      : target.id === "concrete"
+      ? ["#686e6c", "#b6b7ad", "#888983", "#d3d0c4"]
+      : ["#aebabc", "#dce1dc", "#68767a", "#f0d48b"];
+  const edgeColor = wood ? "#754b2d" : target.id === "brick" ? "#744438" : target.id === "concrete" ? "#747671" : "#b7c1c1";
+  context.fillStyle = edgeColor;
   context.beginPath();
-  for (let i = 0; i < 16; i += 1) {
-    const angle = i * Math.PI / 8;
-    const radius = 30 + Math.random() * 18;
+  for (let index = 0; index < 24; index += 1) {
+    const angle = (index / 24) * Math.PI * 2;
+    const radius = 72 + Math.sin(index * 2.7) * 5;
     const x = 128 + Math.cos(angle) * radius;
     const y = 128 + Math.sin(angle) * radius;
-    if (i === 0) context.moveTo(x, y);
+    if (index === 0) context.moveTo(x, y);
     else context.lineTo(x, y);
   }
   context.closePath();
   context.fill();
-  context.strokeStyle = metal ? "#d3d9d9" : wood ? "#e5ba7b" : "#cbc7bd";
-  context.lineWidth = metal ? 6 : 8;
-  context.stroke();
-  context.strokeStyle = metal ? "#667274" : wood ? "#744728" : "#57544f";
-  context.lineWidth = wood ? 4 : 3;
-  for (let i = 0; i < (metal ? 5 : 10); i += 1) {
-    const angle = wood ? (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.6 : i * Math.PI / 5;
-    const length = 65 + Math.random() * 45;
+  context.globalCompositeOperation = "destination-out";
+  context.beginPath();
+  context.arc(128, 128, 53, 0, Math.PI * 2);
+  context.fill();
+  context.globalCompositeOperation = "source-over";
+
+  const innerRadius = 53;
+  const fragments = wood ? 20 : metal ? 18 : 15;
+  for (let index = 0; index < fragments; index += 1) {
+    const angle = (index / fragments) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+    const outerRadius = innerRadius + 12 + Math.random() * 25;
+    context.fillStyle = shardColors[index % shardColors.length];
     context.beginPath();
-    context.moveTo(128 + Math.cos(angle) * 30, 128 + Math.sin(angle) * 30);
-    context.lineTo(128 + Math.cos(angle) * length * 0.6 + 8, 128 + Math.sin(angle) * length * 0.6 - 6);
-    context.lineTo(128 + Math.cos(angle) * length, 128 + Math.sin(angle) * length);
-    context.stroke();
+    context.moveTo(128 + Math.cos(angle - 0.08) * innerRadius, 128 + Math.sin(angle - 0.08) * innerRadius);
+    context.lineTo(128 + Math.cos(angle) * outerRadius, 128 + Math.sin(angle) * outerRadius);
+    context.lineTo(128 + Math.cos(angle + 0.08) * innerRadius, 128 + Math.sin(angle + 0.08) * innerRadius);
+    context.closePath();
+    context.fill();
+
+    if (!wood && !metal && index % 3 === 0) {
+      context.strokeStyle = shardColors[(index + 1) % shardColors.length];
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(128 + Math.cos(angle) * (outerRadius - 2), 128 + Math.sin(angle) * (outerRadius - 2));
+      context.lineTo(128 + Math.cos(angle + 0.11) * (outerRadius + 15), 128 + Math.sin(angle + 0.11) * (outerRadius + 15));
+      context.stroke();
+    }
+
+    if (wood) {
+      const length = 32 + Math.random() * 48;
+      context.strokeStyle = shardColors[index % shardColors.length];
+      context.lineWidth = 1 + Math.random() * 2;
+      context.beginPath();
+      context.moveTo(128 + Math.cos(angle) * (outerRadius - 2), 128 + Math.sin(angle) * (outerRadius - 2));
+      context.lineTo(128 + Math.cos(angle) * (outerRadius + length), 128 + Math.sin(angle) * (outerRadius + length));
+      context.stroke();
+    }
   }
   const texture = new THREE.CanvasTexture(surface);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const size = 0.38 + (1 - durability / target.durability) * 0.6;
+  const size = holeRadius * 5.8;
   const mark = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
     new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, depthWrite: false }),
@@ -708,75 +912,44 @@ function addImpactMark(hit) {
   targetRoot.add(mark);
 }
 
-function spawnEffects(point, materialId, destroyed, explosive) {
+function spawnEffects(point, materialId, explosive) {
   const wood = ["plywood", "two-by-four", "two-by-six"].includes(materialId);
-  const color = explosive ? 0xffa43b : materialId === "steel" ? 0xffe07a : wood ? 0xc28b52 : 0xaaa49a;
-  const count = destroyed ? 24 : explosive ? 18 : 8;
+  const colors = explosive
+    ? [0xffa43b, 0xffd06a]
+    : materialId === "steel"
+      ? [0xffe07a, 0xfff0b0, 0x9caeb2]
+      : wood
+        ? [0xc28b52, 0xe2ba78, 0x80552f]
+        : materialId === "brick"
+          ? [0xa85a43, 0x75463b, 0xd18a65]
+          : [0xaaa49a, 0xd1cfc3, 0x737976];
+  const count = explosive ? 18 : wood ? 12 : materialId === "steel" ? 14 : 11;
   for (let i = 0; i < count; i += 1) {
-    const size = destroyed ? 0.12 : 0.06;
+    const size = materialId === "steel" ? 0.045 : 0.06;
     const geometry = wood
-      ? new THREE.BoxGeometry(size * 2.5, size * 0.3, size * 0.5)
-      : new THREE.BoxGeometry(size, size * (materialId === "steel" ? 0.2 : 0.8), size);
+      ? new THREE.BoxGeometry(size * (2 + Math.random() * 2), size * 0.22, size * 0.5)
+      : materialId === "brick"
+        ? new THREE.DodecahedronGeometry(size * 1.2, 0)
+        : materialId === "concrete"
+          ? new THREE.IcosahedronGeometry(size * 1.2, 0)
+          : new THREE.BoxGeometry(size, size * 0.2, size * 0.35);
+    const color = colors[i % colors.length];
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true }));
     mesh.position.copy(point);
     scene.add(mesh);
-    effects.push({ mesh, velocity: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3), age: 0, life: destroyed ? 1.4 : 0.7 });
+    effects.push({
+      mesh,
+      velocity: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, Math.random() * 3),
+      age: 0,
+      life: explosive ? 1.4 : 0.7,
+    });
   }
-  if (explosive || destroyed) {
-    const color = explosive ? 0xffa02e : 0xffd166;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(destroyed ? 1 : 0.7, 16, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+  if (explosive) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa02e, transparent: true, opacity: 0.6 }));
     mesh.position.copy(point);
     scene.add(mesh);
     effects.push({ mesh, velocity: new THREE.Vector3(), age: 0, life: 0.4, blast: true });
   }
-}
-
-function breakTarget(point, materialId) {
-  const wood = ["plywood", "two-by-four", "two-by-six"].includes(materialId);
-  const steel = materialId === "steel";
-  const color = wood ? 0xc28b52 : steel ? 0x9aadb2 : 0xaaa49a;
-  const count = wood ? 48 : 42;
-  targetRoot.updateMatrixWorld(true);
-
-  for (let i = 0; i < count; i += 1) {
-    const size = 0.22 + Math.random() * 0.22;
-    const geometry = wood
-      ? new THREE.BoxGeometry(size * 2.4, size * 0.32, size * 0.6)
-      : steel
-        ? new THREE.BoxGeometry(size * 1.7, size * 0.18, size)
-        : new THREE.BoxGeometry(size, size * (0.65 + Math.random() * 0.5), size);
-    const mesh = new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({ color, transparent: true }),
-    );
-    const localPosition = new THREE.Vector3(
-      (Math.random() - 0.5) * 3.05,
-      (Math.random() - 0.5) * 2.2,
-      (Math.random() - 0.5) * 0.4,
-    );
-    mesh.position.copy(targetRoot.localToWorld(localPosition));
-    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    scene.add(mesh);
-
-    const velocity = mesh.position.clone().sub(point);
-    velocity.y = Math.abs(velocity.y) + 0.7;
-    velocity.normalize().multiplyScalar(1.2 + Math.random() * 2.2);
-    velocity.y += 1.4 + Math.random() * 1.5;
-    effects.push({
-      mesh,
-      velocity,
-      spin: new THREE.Vector3(
-        (Math.random() - 0.5) * 12,
-        (Math.random() - 0.5) * 12,
-        (Math.random() - 0.5) * 12,
-      ),
-      debris: true,
-      age: 0,
-      life: 4.5,
-    });
-  }
-
-  targetRoot.visible = false;
 }
 
 function reload() {
@@ -874,16 +1047,15 @@ function updateSimulation(delta) {
     projectile.distance += step;
     if (hit || projectile.distance >= 28) {
       const point = hit ? hit.point : projectile.position.clone().addScaledVector(projectile.direction, step);
-      if (projectile.device.explosive || hit) spawnEffects(point, targets[targetIndex].id, false, projectile.device.explosive);
+      if (projectile.device.explosive || hit) spawnEffects(point, targets[targetIndex].id, projectile.device.explosive);
       if (hit && durability > 0) {
         durability = Math.max(0, durability - projectile.device.damage);
-        addImpactMark(hit);
-        impactOutput.textContent = durability === 0 ? "Target destroyed" : `Hit — ${projectile.device.damage} GP`;
-        statusMessage.textContent = durability === 0 ? "Target destroyed. Reset it or choose another target." : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
-        if (durability === 0) {
-          spawnEffects(point, targets[targetIndex].id, true, false);
-          breakTarget(point, targets[targetIndex].id);
-        }
+        const holeRadius = addTargetHole(hit, projectile.device.explosive);
+        addImpactMark(hit, holeRadius);
+        impactOutput.textContent = durability === 0 ? "Target worn out" : `Hit — ${projectile.device.damage} GP`;
+        statusMessage.textContent = durability === 0
+          ? "Target worn out with its material damage visible. Reset it or choose another target."
+          : `Hit confirmed. ${projectile.device.damage} fictional GP removed.`;
       } else {
         impactOutput.textContent = "Miss";
         statusMessage.textContent = "Miss. Aim at the target and fire again.";

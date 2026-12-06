@@ -108,3 +108,10 @@
 
 **Summary of response:** Confirmed the game updates were already pushed and pushed this prompt-log entry.
 **Files changed:** prompt-logs/brandengjones.md
+
+## 2026-12-05 18:56 (local time)
+**Prompt:**
+> update it so instead of all getting destroyed at once you can shoot holes in the materials. Make it realistic like brick crumbling or the plywood splintering etc. Also make a backdrop for the shooting range so it isnt just a void. Also fits the floor edges so it isnt green and is coherent with the rest of the range
+
+**Summary of response:** Added progressive material-specific punctures and impact effects, replaced the green floor with textured concrete, and added a landscape backdrop and backstop. Updated the specification and run guide to match.
+**Files changed:** README.md, index.html, spec.md, src/game.js, prompt-logs/brandengjones.md

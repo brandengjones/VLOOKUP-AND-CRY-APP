@@ -23,7 +23,7 @@ Players who want a casual, single-player arcade target-range game.
 
 ## Outputs
 
-- A real-time 3D first-person covered range, stylized loadout aligned toward the crosshair, distinct traveling bullet, rocket, and grenade models, material-specific particles and accumulating impact marks, launcher blasts, hit/miss feedback, a brief upward camera recoil that settles after each shot, shot count, and target durability. A small worker wearing a hard hat, high-visibility vest, eye protection, gloves, and boots rapidly assembles each target, then walks toward the player and gives a clear gloved thumbs-up with curled fingers and an extended thumb. At zero GP, targets break into material-specific debris and can be restored by reset or target selection.
+- A real-time 3D first-person covered range with a continuous concrete floor, outdoor landscape backdrop, and raised backstop; a stylized loadout aligned toward the crosshair; distinct traveling bullet, rocket, and grenade models; material-specific particles and accumulating impact marks; launcher blasts; hit/miss feedback; a brief upward camera recoil that settles after each shot; shot count; and target durability. Direct hits create irregular openings through the target and progressive material-specific edge damage. Worn-out targets remain visible until reset or target selection. A small worker wearing a hard hat, high-visibility vest, eye protection, gloves, and boots rapidly assembles each target, then walks toward the player and gives a clear gloved thumbs-up with curled fingers and an extended thumb.
 - Every displayed durability and damage value is labeled in game points (GP); shot counts are labeled in shots.
 
 ## Screens
@@ -55,10 +55,11 @@ The visual theme is original and broadly arcade/battle-royale-inspired; it does 
 - Confirm each shot produces a brief upward camera kick that smoothly settles back to the aimed view.
 - Confirm each loadout points toward the crosshair and each projectile type travels visibly from its muzzle; confirm the range roof renders.
 - Confirm target distance changes from 20 ft to 75 ft, preserves damage, and all loadouts can hit at both extremes.
-- Confirm repeated hits produce increasingly visible damage, resetting or changing targets clears marks, and the foreground loadout does not clip into the table.
+- Confirm repeated hits create visible openings and increasingly damaged edges, material effects differ for wood, brick, concrete, and steel, and resetting or changing targets clears holes and marks.
+- Confirm the range has a textured concrete floor through to its edges, an outdoor backdrop and backstop, and the foreground loadout does not clip into the table.
 - Confirm miss feedback, shot count, reset, target cycling, device cycling, pointer-lock or drag-to-aim controls, and fallback instructions work.
 - Confirm W, A, S, and D move the player, R reloads, and E resets the target.
-- Confirm the target breaks apart at zero GP and can be restored by reset or target selection.
+- Confirm target damage builds progressively instead of disappearing all at once, the worn-out target remains visibly damaged, and reset or target selection restores it.
 - Confirm the PPE-equipped worker rapidly builds each selected or reset target, walks to the player-side lane, gives a gloved thumbs-up with an extended thumb, and does not block the crosshair.
 - Confirm the game-only disclaimer is visible and all displayed numeric game values include their units.
 
