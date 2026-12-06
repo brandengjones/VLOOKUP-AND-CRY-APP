@@ -62,8 +62,8 @@
 
           <div class="stat-card">
             <span class="stat-label">Arcade power per hit</span>
-            <strong id="device-damage">14 GP</strong>
-            <span class="stat-note">Fictional arcade points</span>
+            <strong id="device-damage">Light</strong>
+            <span class="stat-note">Fictional damage strength</span>
             <span id="device-energy" class="stat-note"></span>
             <span id="ammo-status" class="stat-note"></span>
           </div>
@@ -93,13 +93,13 @@
           </div>
 
           <div class="scene-frame">
-            <canvas id="range-canvas" aria-label="Three-dimensional first-person arcade target range"></canvas>
+            <canvas id="range-canvas" tabindex="0" aria-label="Three-dimensional first-person arcade target range"></canvas>
             <div class="crosshair" aria-hidden="true">
               <span></span>
               <span></span>
             </div>
-            <div id="disabled-banner" class="disabled-banner" hidden>TARGET WORN OUT</div>
-            <div class="scene-hint">Capture the mouse or drag in the scene to aim. Use W A S D to move; press Escape to release.</div>
+            <div id="disabled-banner" class="disabled-banner" hidden>TARGET DESTROYED</div>
+            <div class="scene-hint">Capture the mouse or drag in the scene to aim. Focus the scene for Space to fire; use W A S D to move.</div>
           </div>
 
           <div class="range-footer">
@@ -120,11 +120,11 @@
               <strong id="readout-target">Plywood panel</strong>
             </div>
             <div class="readout-line">
-              <span class="stat-label">Arcade durability</span>
-              <strong id="durability-value">90 GP</strong>
+              <span class="stat-label">Target condition</span>
+              <strong id="condition-value">100% remaining</strong>
             </div>
-            <div class="meter" role="progressbar" aria-label="Fictional target durability" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-              <span id="durability-meter"></span>
+            <div class="meter" role="progressbar" aria-label="Target pieces remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <span id="condition-meter"></span>
             </div>
           </div>
 
@@ -137,7 +137,7 @@
             <span class="eyebrow">CONTROLS</span>
             <p><kbd>Mouse</kbd> Drag to aim or move while captured</p>
             <p><kbd>W A S D</kbd> Move forward, left, backward, and right</p>
-            <p><kbd>Space</kbd> Fire</p>
+            <p><kbd>Space</kbd> Fire with scene focused</p>
             <p><kbd>R</kbd> Reload</p>
             <p><kbd>E</kbd> Reset target</p>
             <p><kbd>T</kbd> Change target</p>
