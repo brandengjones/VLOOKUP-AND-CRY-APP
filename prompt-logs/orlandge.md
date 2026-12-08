@@ -137,3 +137,10 @@
 
 **Summary of response:** Fetched GitHub's remote branches; the current branch and `main` had no new commits, but a separate feature branch contains unmerged game updates. Asked whether to integrate that branch into the current working branch.
 **Files changed:** prompt-logs/orlandge.md
+
+## 2026-12-08 13:27 (local time)
+**Prompt:**
+> merge
+
+**Summary of response:** Merged the fetched game-update branch into the current branch. The browser test modules passed; a rocket hit changed target condition, and changing distance preserved it. A fresh game load rendered without console errors.
+**Files changed:** README.md, index.html, prompt-logs/brandengjones.md, prompt-logs/orlandge.md, spec.md, src/blast.js, src/falling.js, src/support.js, src/game.js, styles.css, tests/blast.test.js, tests/falling.test.js, tests/support.test.js
