@@ -220,3 +220,10 @@
 
 **Summary of response:** Explained how to merge the two unmerged branches into main using pull requests, resolve conflicts, and verify Baker's prompt log and game behavior.
 **Files changed:** prompt-logs/brandengjones.md
+
+## 2026-12-08 13:16 (local time)
+**Prompt:**
+> open this in a browser on edge
+
+**Summary of response:** Started a local web server and opened the game in Microsoft Edge.
+**Files changed:** prompt-logs/brandengjones.md
